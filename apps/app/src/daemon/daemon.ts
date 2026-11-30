@@ -7,6 +7,7 @@ import { userPermissions } from '../permissions.js';
 import { CONSENT_REASON, yahooFailure } from '../yahoo.js';
 import { sweepAutoApprovals, type SweepResult } from './autoApprove.js';
 import { runAutoGrab } from './autoGrab.js';
+import { archiveCatchUp } from './archiveCatchUp.js';
 import { worthGrabbing } from './grabInputs.js';
 import { errText, executeJob, type JobOutcome } from './jobs.js';
 import { changedLeagues } from './pulls.js';
@@ -159,9 +160,10 @@ export class Daemon {
     const teams = new Set(view?.roster().entries.map((e) => e.player.nhlTeam) ?? []);
     const first = view === undefined ? undefined : firstGameFor(view.snap.schedule, date, teams);
     // A pull at a job's own minute sorts first, so the job reads the fresh snapshot.
-    return [...pullSlots(date), ...slotsForDay(date, first)].sort(
-      (a, b) => a.at.getTime() - b.at.getTime(),
-    );
+    return [
+      ...pullSlots(date, this.s.config.freshness.pullHours),
+      ...slotsForDay(date, first),
+    ].sort((a, b) => a.at.getTime() - b.at.getTime());
   }
 
   /** One scheduler pass: enqueue every slot that came due since the last pass. */
@@ -197,6 +199,9 @@ export class Daemon {
 
   private async afterJob(userId: string, o: JobOutcome): Promise<void> {
     this.s.log(`daemon: ${o.job} for ${userId} → ${o.status}: ${o.summary}`);
+    // A fresh snapshot with a finished week missing from the archive: try it again (D-045).
+    const catchUp = archiveCatchUp(this.s, userId, o, this.now());
+    if (catchUp !== undefined) this.enqueue(userId, 'archive', catchUp);
     if (o.status !== 'failed') return;
     if (isAuthFailure(o.error)) await this.onAuthFailure(userId, o.error);
     // A failed hourly pull is in `runs` and on the stale flag; the 06:00 refresh pushes (P9).

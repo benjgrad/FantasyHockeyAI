@@ -3,7 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { openStore, type ArchiveKind } from '@fha/store';
 import { missedStarts, missedTotals } from './lineupRetro.js';
-import { loadHistory, resultsOf, standingsOf } from './matchupHistory.js';
+import {
+  archiveBehind,
+  loadHistory,
+  resultsOf,
+  standingsFreshness,
+  standingsLine,
+  standingsOf,
+} from './matchupHistory.js';
 import { testRun, type TestRun } from './testing.js';
 import { getMatchupHistory } from './tools/history.js';
 
@@ -89,5 +96,53 @@ describe('getMatchupHistory', () => {
     expect(bad.ok).toBe(false);
     const now = await getMatchupHistory.execute({ week: 4 }, run.ctx);
     expect(!now.ok && now.error).toContain('getMatchup');
+  });
+});
+
+describe('standings freshness (D-045)', () => {
+  it('on the 10-24 snapshot (week 4) weeks 1-3 are in: nothing pending', () => {
+    expect(archiveBehind(run.ctx.view, run.store)).toBeUndefined();
+    const f = standingsFreshness(run.ctx.view, run.store);
+    expect(f).toMatchObject({ throughWeek: 3, pending: [] });
+    expect(standingsLine(f)).toMatch(/^Standings through week 3 \(archived .* ET\)\.$/);
+  });
+
+  it('says a finished week is missing, and STALE when the last archive run failed', () => {
+    const base = {
+      throughWeek: 6,
+      archivedAt: '2026-11-17T11:12:00.000Z',
+      pending: [7],
+    };
+    expect(
+      standingsLine({
+        ...base,
+        lastRun: { status: 'noop', startedAt: '2026-11-24T15:01:00.000Z', endedAt: '2026-11-24T15:01:05.000Z' },
+      }),
+    ).toBe(
+      'Standings through week 6 (archived Nov 17, 6:12 AM ET). Week 7 ended and is not in them yet: Yahoo has not made it final (last checked Nov 24, 10:01 AM ET).',
+    );
+    const stale = standingsLine({
+      ...base,
+      lastRun: {
+        status: 'failed',
+        startedAt: '2026-11-24T15:01:00.000Z',
+        endedAt: '2026-11-24T15:01:05.000Z',
+        summary: 'failed: TypeError: fetch failed',
+      },
+    });
+    expect(stale).toContain(
+      'STALE: the last archive run failed at Nov 24, 10:01 AM ET (failed: TypeError: fetch failed); these are the last good standings.',
+    );
+    expect(standingsLine({ throughWeek: undefined, archivedAt: undefined, pending: [1, 2], lastRun: undefined })).toBe(
+      'No finished week is in the standings yet. Weeks 1, 2 ended and are not in them yet: Yahoo has not made them final.',
+    );
+  });
+
+  it('getMatchupHistory heads its standings with the line and the Yahoo read', async () => {
+    const r = await getMatchupHistory.execute({}, run.ctx);
+    if (!r.ok) throw new Error(r.error);
+    const [first, second] = (r.summary ?? '').split('\n');
+    expect(first).toMatch(/^Standings through week 3/);
+    expect(second).toMatch(/^As of .* \(Yahoo read\)/);
   });
 });

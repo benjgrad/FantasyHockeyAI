@@ -6,6 +6,10 @@ import { decisionsBlock } from './openDecisions.js';
 import { proposeWaiverClaim } from './tools/proposeRoster.js';
 import { getLeagueContext, searchPlayers } from './tools/league.js';
 import { getRoster } from './tools/roster.js';
+import { getForecast } from './tools/form.js';
+import { getLeagueComparison } from './tools/leagueCompare.js';
+import { getMatchup } from './tools/matchup.js';
+import { getStrategyAudit } from './tools/strategy.js';
 import { mockView, testRun } from './testing.js';
 
 /**
@@ -144,6 +148,28 @@ describe('as-of line (4b)', () => {
     expect(staleWarning(ctx.view)).toMatch(/^STALE: the last Yahoo read failed at Oct 24, 11:00 AM ET/);
     expect(summary(await getRoster.execute({}, ctx))).toContain('STALE');
     expect(summary(await getLeagueContext.execute({}, ctx))).toContain('STALE');
+  });
+
+  it('every tool that shows win probabilities leads with the as-of line (D-045)', async () => {
+    const { ctx } = testRun();
+    ctx.view.freshness = {
+      builtAt: '2026-10-24T10:00:00.000Z',
+      statsThrough: '2026-10-23',
+      stale: { failedAt: '2026-10-24T15:00:00.000Z', reason: 'yahoo_unavailable' },
+    };
+    const results = [
+      await getMatchup.execute({}, ctx),
+      await getLeagueComparison.execute({}, ctx),
+      await getForecast.execute({ kind: 'season', days: 7 }, ctx),
+      await getForecast.execute({ kind: 'matchup', days: 7 }, ctx),
+      await getStrategyAudit.execute({ scope: 'season', days: 14 }, ctx),
+    ];
+    for (const r of results) {
+      expect(summary(r)).toMatch(
+        /^As of Oct 24, 6:00 AM ET \(Yahoo read\); NHL stats through 2026-10-23\. STALE: /,
+      );
+      expect(r.ok ? r.data : null).toMatchObject({ asOf: '2026-10-24T10:00:00.000Z', stale: true });
+    }
   });
 });
 

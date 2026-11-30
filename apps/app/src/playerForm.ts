@@ -194,6 +194,8 @@ export function seasonForecastView(view: LeagueView, store: Store): SeasonForeca
   return {
     lens: s.lens,
     categories: s.categories.length,
+    asOf: view.freshness.builtAt,
+    stale: view.freshness.stale !== undefined,
     teams: s.teams.map((t) => ({
       teamKey: t.teamKey,
       name: t.name,

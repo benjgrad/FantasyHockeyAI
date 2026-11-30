@@ -70,6 +70,8 @@ export interface LeagueDeps {
   valuate: (leagueKey: string) => Valuate;
   now: () => Date;
   log: (line: string) => void;
+  /** A snapshot older than this is stale (`FHA_SNAPSHOT_MAX_AGE_MIN`, D-045); default {@link MAX_AGE_MS}. */
+  maxAgeMs?: number;
 }
 
 const Settings = z.custom<LeagueSettings>((v) => typeof v === 'object' && v !== null);
@@ -160,7 +162,7 @@ export class LeagueService {
 
   private isStale(userId: string, cached: LeagueState | undefined): boolean {
     if (cached === undefined || this.dirty.has(userId)) return true;
-    return this.d.now().getTime() - cached.builtAt >= MAX_AGE_MS;
+    return this.d.now().getTime() - cached.builtAt >= (this.d.maxAgeMs ?? MAX_AGE_MS);
   }
 
   /** The user's league, rebuilt from Yahoo when stale or when `refresh` is set. */

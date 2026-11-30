@@ -75,6 +75,7 @@ export function buildServices(deps: AppDeps, opts: AppOptions = {}): Services {
           )),
       now,
       log,
+      maxAgeMs: config.freshness.snapshotMaxAgeMs,
     }),
     push,
     wiring: {

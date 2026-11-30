@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ToolResult } from '@fha/llm';
 import { categoryValue } from '@fha/model';
 import { inSeasonView } from '../forecast.js';
+import { withAsOf } from '../freshness.js';
 import { defineTool, fail, ok } from '../context.js';
 import { fmt, table } from '../derive.js';
 import {
@@ -123,6 +124,7 @@ export const getLeagueComparison = defineTool({
     const lens = inSeasonView(ctx.view, ctx.store);
     const r = summarise(lens, leagueStrength(lens), input.teamName);
     const live = input.teamName === undefined ? liveLeague(ctx.view) : '';
-    return Promise.resolve(r.ok && live !== '' ? { ...r, summary: `${live}\n\n${r.summary ?? ''}` } : r);
+    const shown = r.ok && live !== '' ? { ...r, summary: `${live}\n\n${r.summary ?? ''}` } : r;
+    return Promise.resolve(withAsOf(ctx.view, shown));
   },
 });

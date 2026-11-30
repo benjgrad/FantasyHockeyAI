@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { formatWhen } from '../components/DecisionCardView';
 import { ErrorNote } from '../components/ErrorNote';
 import { leagueApi } from './api';
+import { Freshness } from './Freshness';
 import { Heatmap } from './Heatmap';
 import { Partners } from './Partners';
 import { ProfileCard } from './ProfileCard';
@@ -25,9 +25,11 @@ export function League() {
         <h1 className="display text-2xl leading-tight">League</h1>
         {data ? (
           <div className="text-xs text-mut">
-            Week {data.week} · {data.of} teams · as of {formatWhen(data.asOf)}
+            Week {data.week} · {data.of} teams
           </div>
         ) : null}
+        {/* D-045: the shared indicator: age, refreshing, and a failed Yahoo read. */}
+        <Freshness />
       </div>
       {q.error ? <ErrorNote error={q.error} /> : null}
       {q.isPending ? (
