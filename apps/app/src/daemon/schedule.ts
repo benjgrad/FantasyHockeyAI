@@ -67,9 +67,12 @@ export const PULL_HOURS: readonly number[] = [
   0, 1, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
 ];
 
-/** The day's pull slots, `pull@<date>#<hh>`. Kept apart from {@link slotsForDay}'s §14.2 list. */
-export function pullSlots(date: string): Slot[] {
-  return PULL_HOURS.map((h) => {
+/**
+ * The day's pull slots, `pull@<date>#<hh>`. Kept apart from {@link slotsForDay}'s §14.2 list.
+ * `hours` comes from `FHA_PULL_HOURS` (D-045); {@link PULL_HOURS} is its default.
+ */
+export function pullSlots(date: string, hours: readonly number[] = PULL_HOURS): Slot[] {
+  return hours.map((h) => {
     const hh = String(h).padStart(2, '0');
     return { job: 'pull' as const, at: nyAt(date, `${hh}:00`), key: `pull@${date}#${hh}` };
   });

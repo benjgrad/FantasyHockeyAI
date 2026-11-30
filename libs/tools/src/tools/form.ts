@@ -6,6 +6,9 @@ import { fmt, scoringCategories, table } from '../derive.js';
 import { forecastMatchup, forecastPlayer, forecastSeason } from '../forecast.js';
 import { formFor, historyFor } from '../history.js';
 import { resolvePlayers } from '../resolve.js';
+import { withAsOf } from '../freshness.js';
+import type { Store } from '@fha/store';
+import type { LeagueView } from '../view.js';
 
 /**
  * Game-level history, form and forecasts for the agents (D-025). Every number is computed in
@@ -110,12 +113,20 @@ export const getForecast = defineTool({
     days: z.number().int().min(1).max(14).default(7),
   }),
   risk: 'read',
-  execute: (input, ctx): Promise<ToolResult<Record<string, unknown>>> => {
+  execute: (input, ctx): Promise<ToolResult<Record<string, unknown>>> =>
+    // D-045: every forecast says which Yahoo read and stats it stands on.
+    Promise.resolve(withAsOf(ctx.view, forecast(input, ctx))),
+});
+
+function forecast(
+  input: { kind: 'matchup' | 'players' | 'season'; playerKeys?: string[] | undefined; days?: number | undefined },
+  ctx: { view: LeagueView; store: Store },
+): ToolResult<Record<string, unknown>> {
     const { view, store } = ctx;
     const cats = scoringCategories(view.settings);
     if (input.kind === 'matchup') {
       const f = forecastMatchup(view, store);
-      if (f === undefined) return Promise.resolve(fail('No opponent is known this week.', false));
+      if (f === undefined) return (fail('No opponent is known this week.', false));
       const pre = f.preseason;
       const rows = cats.map((c) => [
         c,
@@ -130,12 +141,12 @@ export const getForecast = defineTool({
         table(['cat', 'us final', 'them final', 'P(win)', 'P(win) preseason'], rows),
         `Expected categories won ${fmt(f.matchup.plan.expectedWon)} of ${cats.length}; P(win the week) ${fmt(f.pWinMatchup)}.`,
       ].join('\n');
-      return Promise.resolve(ok({ lens: f.lens, pWinMatchup: f.pWinMatchup, expectedWon: f.matchup.plan.expectedWon, probabilities: f.matchup.plan.probabilities }, summary));
+      return (ok({ lens: f.lens, pWinMatchup: f.pWinMatchup, expectedWon: f.matchup.plan.expectedWon, probabilities: f.matchup.plan.probabilities }, summary));
     }
     if (input.kind === 'players') {
       const keys = input.playerKeys ?? view.roster().entries.map((e) => e.player.playerKey);
       const r = resolvePlayers(view, keys);
-      if (!r.ok) return Promise.resolve(fail(r.error));
+      if (!r.ok) return (fail(r.error));
       const out = r.value.flatMap((p) => forecastPlayer(view, store, p.playerKey, input.days ?? 7) ?? []);
       const through = out[0]?.scheduleThrough;
       const shown = ['G', 'A', 'PPP', 'SOG', 'HIT'];
@@ -155,7 +166,7 @@ export const getForecast = defineTool({
           ]),
         ),
       ].join('\n');
-      return Promise.resolve(ok({ players: out }, summary));
+      return (ok({ players: out }, summary));
     }
     const s = forecastSeason(view, store);
     const us = s.teams.find((t) => t.teamKey === view.teamKey);
@@ -169,6 +180,5 @@ export const getForecast = defineTool({
         ? ''
         : `Us vs each: ${us.vs.map((v) => `${v.name} ${fmt(v.pWin)}`).join(', ')}.`,
     ].join('\n');
-    return Promise.resolve(ok({ lens: s.lens, teams: s.teams.map((t) => ({ teamKey: t.teamKey, name: t.name, expectedCatsWon: t.expectedCatsWon, pWinWeek: t.pWinWeek, vs: t.vs })) }, summary));
-  },
-});
+    return (ok({ lens: s.lens, teams: s.teams.map((t) => ({ teamKey: t.teamKey, name: t.name, expectedCatsWon: t.expectedCatsWon, pWinWeek: t.pWinWeek, vs: t.vs })) }, summary));
+}

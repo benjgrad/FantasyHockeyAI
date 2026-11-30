@@ -8,7 +8,7 @@ when they disagree about how something should be built, the spec wins.*
 unknown verified or falsified, a question answered, a decision made. If a session ends and this
 file doesn't reflect reality, that's a defect.
 
-Last updated: **2026-11-18**
+Last updated: **2026-11-30**
 
 ---
 
@@ -97,6 +97,17 @@ writer refused, and Ben suspects the repeats got the session flagged. Validation
 roster health now share one rule that reads Yahoo's own list of a player's reserve seats (an empty
 list means none), so the move is refused before any Yahoo call. Scenario:
 `libs/tools/src/scenarios-2026-11-ir.test.ts`.
+
+**Standings and win probabilities stay current (D-045, 2026-11-30):** Ben asked that the
+league's standings and probabilities always be up to date. Win probabilities already recomputed
+on every hourly snapshot. Standings, though, came from the archive's single 06:10 run, so a week
+Yahoo had not made final by then left them a week short until the next morning, without a word.
+Now every fresh snapshot retries the archive while a finished week is missing. Every standings
+read says the week it runs through, when that week was archived, which finished week is still
+pending, and STALE when the last archive run failed. A week still not final 30 h after it ended
+fails the run, and that pushes. Every tool and page that shows a win probability states its
+Yahoo read and stats date, and says when the read failed. The cadences are env configuration.
+There is no playoff-odds model and no standings page; both are proposed as tickets.
 
 **CI/CD (D-043, 2026-11-02):** every PR runs `scripts/ci.sh` on GitHub's machines. Every merge to
 `main` runs it again and then deploys itself to gradyserver: production's `main` fast-forwards,
@@ -316,7 +327,8 @@ but never surfaced followed.
 - **Smaller:** `undroppable` refused in validation; Yahoo's `reserveEligible` drives IR seats in the
   solver and validator (U-10); `getLeagueComparison` shows every team's live week; `findPickups`
   uses this week's stored category weights.
-- **Still not surfaced** (from the audit): standings/records (not fetched), Yahoo per-side games
+- **Still not surfaced** (from the audit): standings/records (not fetched; since D-038 computed
+  from the archive and read by `getMatchupHistory`, kept current by D-045), Yahoo per-side games
   played (stored, unread), NHL `gameState` (postponements), `percentOwnedDelta` as a sortable
   number, usage/cost in the web UI.
 
@@ -330,6 +342,64 @@ PP/+−/GP present; `/skater/realtime` has hits and blockedShots;
 ## Decisions log
 
 Newest first. Each entry says what was decided, why, and what it supersedes.
+
+### D-045 — 2026-11-30 — Standings catch up within the hour, and every standings or win-probability read says how current it is
+
+**Why.** Ben (ticket "Keep league standings and probabilities always up to date"): the numbers he
+or the assistant sees must never predate the latest results, and he must never refresh by hand.
+Read first:
+- **Win probabilities** (getMatchup, the Team page week card, the League heatmap and season
+  forecast, getLeagueComparison, getForecast, getStrategyAudit) are computed in code from the
+  live snapshot. Every cache is keyed on the `LeagueView`, so each rebuild (the hourly pull,
+  06:00 refresh, watcher pulls) recomputes them. That part was already current.
+- **Some surfaces didn't say how current they were.** getMatchup, getLeagueComparison,
+  getForecast and getStrategyAudit had no as-of line and no STALE warning. The League page
+  showed a static "as of", with no refreshing or failed state.
+- **Standings** (D-038) were computed from `matchup_archive`, which only the 06:10 job filled.
+  A week not `postevent` at 06:10 Monday (U-46) waited until Tuesday 06:10, while the Monday
+  league review and strategy runs read standings a week short. Nothing said so.
+- There is **no playoff-odds model** and **no standings UI**. Both were left out of this change
+  (the ticket ruled out new models and new UI) and proposed as tickets.
+
+**Decided:**
+- **Catch-up archive** (`daemon/archiveCatchUp.ts`). After a successful pull or refresh, while
+  a finished week (before the snapshot's week) has no archived scoreboard, the daemon queues an
+  `archive` run. It does so at most once per `FHA_ARCHIVE_RETRY_MIN` (default 55), tracked by a
+  kv mark. A week that isn't final costs that run one scoreboard read, so this adds about one
+  Yahoo read an hour, and only while a week is pending.
+- **Overdue is a failure.** A week still not final `FHA_STANDINGS_OVERDUE_HOURS` (default 30)
+  after its last day (23:59 ET) fails the archive run with "week N is still not final in Yahoo
+  … standings stop at week N−1". That pushes once a day through `notifyFailureOnce`, as any other
+  failed archive run already did.
+- **Standings say their basis** (`standingsFreshness`/`standingsLine`,
+  `libs/tools/src/matchupHistory.ts`). getMatchupHistory leads with:
+  - the week they run through and when it was archived;
+  - any finished week not in them yet, with when it was last checked;
+  - "STALE: the last archive run failed at … these are the last good standings" after a
+    failed run.
+
+  It then gives the Yahoo as-of line, and its data carries `freshness`. "Failed" is judged by
+  the newest finished `runs` row for `archive`. `runs` is not per user, which is fine for one
+  user.
+- **Every win-probability tool says its basis** (`withAsOf`, `libs/tools/src/freshness.ts`).
+  getMatchup, getLeagueComparison, getForecast and getStrategyAudit (season and week) lead with
+  `asOfLine` and carry `asOf` and `stale` in their data. `/api/league/forecast` carries `asOf`
+  and `stale`. The League page shows the shared Freshness indicator (age, refreshing, failed),
+  and the forecast card shows its own as-of.
+- **Cadence is configuration** (`AppConfig.freshness`, `apps/app/src/config.ts`; documented in
+  `deploy/fha-app.service`). The defaults are the old constants:
+  - `FHA_PULL_HOURS` (default 0,1,9–23 ET);
+  - `FHA_SNAPSHOT_MAX_AGE_MIN` (15);
+  - `FHA_ARCHIVE_RETRY_MIN` (55);
+  - `FHA_STANDINGS_OVERDUE_HOURS` (30).
+
+  A bad value fails at boot with a ConfigError naming the variable.
+- **Idempotent and serial, as before.** The serial queue dedupes `archive:<user>`, and archive
+  writes upsert on (league, kind, week, ref). Repeated and concurrent runs write each record
+  once (`apps/app/src/standingsRefresh.test.ts`).
+- **Not done (proposed tickets):** playoff odds; a standings card on the League page; a light
+  scoreboard-only poll during games (live probabilities follow the hourly pull, since a full
+  rebuild costs about 20 Yahoo reads).
 
 ### D-044 — 2026-11-18 — Reserve seats come from Yahoo; an empty list means none
 

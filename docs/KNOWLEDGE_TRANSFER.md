@@ -1100,13 +1100,16 @@ its propose tool, or by answering `noop` with a reason.
 | Job | When | Notes |
 |---|---|---|
 | `refreshData` | 06:00 daily | NHL stats (incremental), settings, rosters, player map |
-| `archive` | 06:10 daily | Finished weeks from Yahoo into `matchup_archive`, only what is missing, ≤ 60 reads (D-038, §12.10) |
+| `archive` | 06:10 daily, and after any fresh snapshot while a finished week is missing (at most once per `FHA_ARCHIVE_RETRY_MIN`, default 55 min) | Finished weeks from Yahoo into `matchup_archive`, only what is missing, ≤ 60 reads (D-038, §12.10). A week still not final `FHA_STANDINGS_OVERDUE_HOURS` (default 30) after its last day fails the run, which pushes (D-045) |
+| `pull` | hourly at `FHA_PULL_HOURS` (default 09:00–01:00) | Snapshot rebuild; every win probability recomputes on the new view (D-036, D-045). Pages rebuild a snapshot older than `FHA_SNAPSHOT_MAX_AGE_MIN` (default 15) |
 | `lineup` | 10:00 daily, then 45 min before the first game, then 16:30 | the later runs pick up goalie confirmations; each run is idempotent (an empty diff means no plan) |
 | `waivers` | 08:00 daily | proposals go to approvals and expire at the waiver run or lock time |
 | `matchup` | Monday 06:30, Thursday 06:30 | writes `strategy` weights |
 | `trades` | Wednesday 12:00, plus when a new pending trade appears | `transactions;type=pending_trade` is polled every 30 min |
 | `digest` | 09:00 daily | yesterday's results, today's plan, pending approvals |
 | `retro` | Monday 07:00 | scores last week's decisions (§19.3) |
+
+*Freshness on every read (D-036, D-045):* every tool that shows win probabilities (`getMatchup`, `getLeagueComparison`, `getForecast`, `getStrategyAudit`, plus the league context, roster and search tools) leads with `asOfLine` (Yahoo read time, NHL stats date, a STALE warning when the last read failed) and carries `asOf`/`stale` in its data. `getMatchupHistory`'s standings lead with `standingsLine`: the week they run through and when it was archived, any finished week not in them yet, and STALE when the last archive run failed. The web pages show the shared Freshness indicator; `/api/league/forecast` carries `asOf` and `stale`.
 
 ---
 

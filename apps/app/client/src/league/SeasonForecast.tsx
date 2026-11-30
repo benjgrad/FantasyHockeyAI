@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { formatWhen } from '../components/DecisionCardView';
 import { leagueApi } from './api';
 
 /**
@@ -22,6 +23,10 @@ export function SeasonForecast() {
         <div className="tag">Rest of season forecast</div>
         <div className="text-2xs text-mut">
           Typical week on the {d.lens.split(' (')[0]}; every team against every other.
+        </div>
+        <div className={`text-2xs ${d.stale ? 'text-warn' : 'text-mut'}`}>
+          As of {formatWhen(d.asOf)}
+          {d.stale ? ' · the last Yahoo read failed, so this may be out of date' : ''}
         </div>
       </div>
       <table className="w-full text-sm tabular-nums">

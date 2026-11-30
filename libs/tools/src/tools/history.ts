@@ -7,11 +7,14 @@ import {
   categoryRecord,
   loadHistory,
   resultsOf,
+  standingsFreshness,
+  standingsLine,
   standingsOf,
   type History,
   type Record3,
   type WeekResult,
 } from '../matchupHistory.js';
+import { asOfLine } from '../freshness.js';
 import type { LeagueView } from '../view.js';
 
 /** getMatchupHistory (D-038): finished weeks from the archive, for retrospectives. */
@@ -161,15 +164,23 @@ export const getMatchupHistory = defineTool({
       return Promise.resolve(fail(`Unknown team ${team}. Use a teamKey from getLeagueContext.`));
     }
     const h = loadHistory(ctx.store, view.snap.leagueKey);
+    // D-045: every standings read says what it includes, how old it is, and whether it is stale.
+    const freshness = standingsFreshness(view, ctx.store);
+    const head = `${standingsLine(freshness)}\n${asOfLine(view)}`;
     if (h.weeks.length === 0) {
       return Promise.resolve(
-        fail('No finished week is archived yet (the daemon archives each week once Yahoo has it final).', false),
+        fail(
+          `No finished week is archived yet (the daemon archives each week once Yahoo has it final). ${head}`,
+          false,
+        ),
       );
     }
     const archived = h.weeks.map((w) => w.week);
     if (input.week === undefined) {
-      const summary = seasonText(view, h, team).join('\n');
-      return Promise.resolve(ok<unknown>({ weeks: archived, standings: standingsOf(h.weeks) }, summary));
+      const summary = [head, ...seasonText(view, h, team)].join('\n');
+      return Promise.resolve(
+        ok<unknown>({ weeks: archived, standings: standingsOf(h.weeks), freshness }, summary),
+      );
     }
     const w = h.weeks.find((x) => x.week === input.week);
     if (w === undefined) {

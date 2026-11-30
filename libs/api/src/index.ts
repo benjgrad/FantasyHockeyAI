@@ -310,6 +310,10 @@ export const SeasonForecastView = z.object({
     }),
   ),
   categories: z.number(),
+  /** The Yahoo read the forecast stands on (D-045). */
+  asOf: z.string(),
+  /** The latest Yahoo read failed, so this is the last good snapshot. */
+  stale: z.boolean(),
 });
 export type SeasonForecastView = z.infer<typeof SeasonForecastView>;
 

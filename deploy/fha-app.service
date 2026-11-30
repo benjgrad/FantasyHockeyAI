@@ -12,6 +12,11 @@ WorkingDirectory=%h/Documents/Projects/FantasyHockeyAI
 #   FHA_OIDC_ISSUER=https://os.gradyserver.com   (default)
 #   FHA_APP_PORT=8720                            (default)
 #   ANTHROPIC_API_KEY=...                        (optional; chat is off without it)
+# Refresh cadence and staleness (D-045), all optional, defaults shown:
+#   FHA_PULL_HOURS=0,1,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23   (New York hours of the Yahoo pull)
+#   FHA_SNAPSHOT_MAX_AGE_MIN=15       (a page rebuilds a snapshot older than this)
+#   FHA_ARCHIVE_RETRY_MIN=55          (least time between catch-up archive runs for a missing week)
+#   FHA_STANDINGS_OVERDUE_HOURS=30    (a week still not final this long after it ended fails the run and pushes)
 # chmod 600 the file.
 EnvironmentFile=%h/.config/fha/app.env
 # The daemon (scheduler, Yahoo watchers, event rules, digest) runs inside this process (§3.2).

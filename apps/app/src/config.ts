@@ -4,6 +4,7 @@ import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { checkRoot } from '@fha/auth';
+import { PULL_HOURS } from './daemon/schedule.js';
 
 /**
  * The app server's configuration, read once at startup from the environment. Every problem is
@@ -55,6 +56,49 @@ export interface AppConfig {
   lockPath: string;
   /** The commit this process runs (`FHA_GIT_SHA`, set by deploy/fha-app.sh); `/api/health` says it. */
   gitSha: string;
+  /** How often league data is refreshed and when it counts as stale (D-045). */
+  freshness: FreshnessConfig;
+}
+
+/**
+ * The refresh cadence and staleness thresholds (D-045), from the environment so they can be tuned
+ * without a code change. Defaults are the values hard-coded before 2026-11-30.
+ */
+export interface FreshnessConfig {
+  /** New York hours of the hourly Yahoo pull (`FHA_PULL_HOURS`, comma-separated 0-23). */
+  pullHours: readonly number[];
+  /** A snapshot older than this is rebuilt on the next read (`FHA_SNAPSHOT_MAX_AGE_MIN`). */
+  snapshotMaxAgeMs: number;
+  /** Least time between two catch-up archive runs while a finished week is missing (`FHA_ARCHIVE_RETRY_MIN`). */
+  archiveRetryMs: number;
+  /**
+   * How long after a week's last day a week Yahoo still has not made final fails the archive run,
+   * which pushes (`FHA_STANDINGS_OVERDUE_HOURS`).
+   */
+  standingsOverdueMs: number;
+}
+
+export const DEFAULT_PULL_HOURS: readonly number[] = PULL_HOURS;
+
+export const DEFAULT_FRESHNESS: FreshnessConfig = {
+  pullHours: DEFAULT_PULL_HOURS,
+  snapshotMaxAgeMs: 15 * 60_000,
+  archiveRetryMs: 55 * 60_000,
+  standingsOverdueMs: 30 * 60 * 60_000,
+};
+
+/** `FHA_PULL_HOURS`: "0,1,9" → [0, 1, 9], deduped and sorted; anything else is a ConfigError. */
+export function parsePullHours(raw: string | undefined): readonly number[] {
+  if (raw === undefined || raw.trim() === '') return DEFAULT_PULL_HOURS;
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
+  const hours = parts.map(Number);
+  if (hours.length === 0 || hours.some((h) => !Number.isInteger(h) || h < 0 || h > 23)) {
+    throw new ConfigError(`FHA_PULL_HOURS must list hours 0-23, comma-separated (got "${raw}")`);
+  }
+  return [...new Set(hours)].sort((a, b) => a - b);
 }
 
 const Env = z.object({
@@ -86,6 +130,21 @@ const Env = z.object({
   FHA_DAEMON: z.enum(['0', '1', '']).default('0'),
   FHA_LOCK_FILE: z.string().default('data/fha.lock'),
   FHA_GIT_SHA: z.string().default('unknown'),
+  FHA_PULL_HOURS: z.string().optional(),
+  FHA_SNAPSHOT_MAX_AGE_MIN: z.coerce
+    .number({ invalid_type_error: 'FHA_SNAPSHOT_MAX_AGE_MIN must be a number of minutes' })
+    .int('FHA_SNAPSHOT_MAX_AGE_MIN must be whole minutes')
+    .min(1, 'FHA_SNAPSHOT_MAX_AGE_MIN must be at least 1')
+    .default(15),
+  FHA_ARCHIVE_RETRY_MIN: z.coerce
+    .number({ invalid_type_error: 'FHA_ARCHIVE_RETRY_MIN must be a number of minutes' })
+    .int('FHA_ARCHIVE_RETRY_MIN must be whole minutes')
+    .min(5, 'FHA_ARCHIVE_RETRY_MIN must be at least 5')
+    .default(55),
+  FHA_STANDINGS_OVERDUE_HOURS: z.coerce
+    .number({ invalid_type_error: 'FHA_STANDINGS_OVERDUE_HOURS must be a number of hours' })
+    .positive('FHA_STANDINGS_OVERDUE_HOURS must be positive')
+    .default(30),
 });
 
 const VapidFile = z.object({
@@ -139,6 +198,12 @@ export function loadConfig(
     daemon: e.FHA_DAEMON === '1',
     lockPath: at(e.FHA_LOCK_FILE),
     gitSha: e.FHA_GIT_SHA === '' ? 'unknown' : e.FHA_GIT_SHA,
+    freshness: {
+      pullHours: parsePullHours(e.FHA_PULL_HOURS),
+      snapshotMaxAgeMs: e.FHA_SNAPSHOT_MAX_AGE_MIN * 60_000,
+      archiveRetryMs: e.FHA_ARCHIVE_RETRY_MIN * 60_000,
+      standingsOverdueMs: e.FHA_STANDINGS_OVERDUE_HOURS * 60 * 60_000,
+    },
   };
 }
 

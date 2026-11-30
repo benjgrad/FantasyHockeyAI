@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { SeasonStrategy, Store } from '@fha/store';
 import { defineTool, fail, ok } from '../context.js';
+import { withAsOf } from '../freshness.js';
 import { scoringCategories } from '../derive.js';
 import {
   auditSeason,
@@ -33,14 +34,15 @@ export const getStrategyAudit = defineTool({
   risk: 'read',
   execute: (input, ctx) => {
     try {
+      // D-045: the P(win) numbers carry the Yahoo read they stand on.
       if (input.scope === 'season') {
         const a = auditSeason(ctx.view, ctx.store);
-        return Promise.resolve(ok<unknown>(a, describeAudit(a)));
+        return Promise.resolve(withAsOf(ctx.view, ok<unknown>(a, describeAudit(a))));
       }
       if (input.scope === 'week') {
         const a = auditWeek(ctx.view, ctx.store);
         if (a === undefined) return Promise.resolve(fail('No matchup this week.', false));
-        return Promise.resolve(ok<unknown>(a, describeAudit(a)));
+        return Promise.resolve(withAsOf(ctx.view, ok<unknown>(a, describeAudit(a))));
       }
       if (input.scope === 'moves') {
         const since = new Date(Date.parse(ctx.now) - (input.days ?? 14) * DAY).toISOString();

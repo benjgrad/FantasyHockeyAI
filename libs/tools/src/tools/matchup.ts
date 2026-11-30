@@ -5,6 +5,7 @@ import type { LeagueView } from '../view.js';
 import { categoryValue, marginalWeights, starterCounts, strategyAudit } from '@fha/model';
 import { defineTool, fail, ok } from '../context.js';
 import { fmt, scoringCategories, table } from '../derive.js';
+import { withAsOf } from '../freshness.js';
 import { currentMatchup, currentSides, opponentIsDerived } from '../modelInputs.js';
 
 /** getMatchup (§12.6): this week's category projection against the opponent. */
@@ -93,7 +94,7 @@ export const getMatchup = defineTool({
       ...goalieMinimumLine(view, ctx.store),
     ].join('\n');
     return Promise.resolve(
-      ok(
+      withAsOf(view, ok(
         {
           week: view.snap.week,
           opponent: m.opponent.name,
@@ -106,7 +107,7 @@ export const getMatchup = defineTool({
           pWinWeek: audit?.pWinWeek ?? null,
         },
         summary,
-      ),
+      )),
     );
   },
 });

@@ -7,8 +7,9 @@ import {
 } from '@fha/core';
 import type { z } from 'zod';
 import { categoryValue, starterCounts, strategyAudit } from '@fha/model';
-import type { Store } from '@fha/store';
+import type { RunRecord, Store } from '@fha/store';
 import { scoringCategories } from './derive.js';
+import { etTime } from './freshness.js';
 import { currentMatchup, currentSides } from './modelInputs.js';
 import type { LeagueView } from './view.js';
 
@@ -170,4 +171,93 @@ export function weekProjection(
     expectedWon: m.plan.expectedWon,
     pWinWeek: audit.pWinWeek,
   };
+}
+
+// ── how current the standings are (D-045) ─────────────────────────────────────────────────
+
+/** The oldest finished week (before the snapshot's week) with no archived scoreboard, if any. */
+export function archiveBehind(view: LeagueView, store: Store): number | undefined {
+  const a = store.matchupArchive;
+  for (let w = 1; w < view.snap.week; w++) {
+    if (a.get(view.snap.leagueKey, 'week', w) === undefined) return w;
+  }
+  return undefined;
+}
+
+export interface StandingsFreshness {
+  /** The newest archived week, or undefined with none. */
+  throughWeek: number | undefined;
+  /** When the newest week row was archived. */
+  archivedAt: string | undefined;
+  /** Finished weeks (before the snapshot's week) that are not in the standings yet. */
+  pending: number[];
+  /** The latest finished archive run, when there is one. */
+  lastRun: Pick<RunRecord, 'status' | 'startedAt' | 'endedAt' | 'summary'> | undefined;
+}
+
+/**
+ * What the standings include and how old they are: the archive's newest week and when it was
+ * written, any finished week still missing, and the last archive run (a failed one means the
+ * standings shown are the last good ones).
+ */
+export function standingsFreshness(view: LeagueView, store: Store): StandingsFreshness {
+  const L = view.snap.leagueKey;
+  const rows = store.matchupArchive.list(L, 'week');
+  const have = new Set(rows.map((r) => r.week));
+  const newest = rows.reduce<(typeof rows)[number] | undefined>(
+    (b, r) => (b === undefined || r.week > b.week ? r : b),
+    undefined,
+  );
+  const archivedAt = rows.reduce<string | undefined>(
+    (b, r) => (b === undefined || r.recordedAt > b ? r.recordedAt : b),
+    undefined,
+  );
+  const pending: number[] = [];
+  for (let w = 1; w < view.snap.week; w++) if (!have.has(w)) pending.push(w);
+  let lastRun: StandingsFreshness['lastRun'];
+  try {
+    const r = store.runs.latestFinished('archive');
+    lastRun =
+      r === undefined
+        ? undefined
+        : {
+            status: r.status,
+            startedAt: r.startedAt,
+            ...(r.endedAt === undefined ? {} : { endedAt: r.endedAt }),
+            ...(r.summary === undefined ? {} : { summary: r.summary }),
+          };
+  } catch {
+    lastRun = undefined; // P9: the standings still read, without the run note
+  }
+  return { throughWeek: newest?.week, archivedAt, pending, lastRun };
+}
+
+/** True when the latest archive run failed: the standings shown are the last good ones. */
+export function standingsStale(f: StandingsFreshness): boolean {
+  return f.lastRun?.status === 'failed';
+}
+
+/**
+ * The line that heads every standings read: the week they run through and when it was archived,
+ * a finished week not yet in them, and STALE when the last archive run failed.
+ */
+export function standingsLine(f: StandingsFreshness): string {
+  const parts = [
+    f.throughWeek === undefined
+      ? 'No finished week is in the standings yet.'
+      : `Standings through week ${f.throughWeek}${f.archivedAt === undefined ? '' : ` (archived ${etTime(f.archivedAt)})`}.`,
+  ];
+  const checked = f.lastRun?.endedAt ?? f.lastRun?.startedAt;
+  if (f.pending.length > 0) {
+    const weeks = f.pending.length === 1 ? `Week ${f.pending[0]}` : `Weeks ${f.pending.join(', ')}`;
+    parts.push(
+      `${weeks} ended and ${f.pending.length === 1 ? 'is' : 'are'} not in them yet: Yahoo has not made ${f.pending.length === 1 ? 'it' : 'them'} final${checked === undefined ? '' : ` (last checked ${etTime(checked)})`}.`,
+    );
+  }
+  if (standingsStale(f)) {
+    parts.push(
+      `STALE: the last archive run failed at ${etTime(checked ?? '')} (${f.lastRun?.summary ?? 'no detail'}); these are the last good standings. Say so to Ben.`,
+    );
+  }
+  return parts.join(' ');
 }

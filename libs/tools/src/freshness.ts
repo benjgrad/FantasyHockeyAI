@@ -1,3 +1,4 @@
+import type { ToolResult } from '@fha/llm';
 import type { LeagueView } from './view.js';
 
 /**
@@ -41,4 +42,19 @@ export function asOfLine(view: LeagueView): string {
   if (f.statsThrough !== undefined) parts.push(`NHL stats through ${f.statsThrough}`);
   const warn = staleWarning(view);
   return `${parts.join('; ')}.${warn === undefined ? '' : ` ${warn}`}`;
+}
+
+/**
+ * A read tool's result with its basis said (D-045): the as-of line heads the summary, and an
+ * object payload gains `asOf` (the Yahoo read) and `stale`. Failures pass through unchanged.
+ * For every tool that shows win probabilities, so a number is never quoted without its age.
+ */
+export function withAsOf<O>(view: LeagueView, r: ToolResult<O>): ToolResult<O> {
+  if (!r.ok) return r;
+  const d = r.data as unknown;
+  const data =
+    typeof d === 'object' && d !== null && !Array.isArray(d)
+      ? ({ ...d, asOf: view.freshness.builtAt, stale: isStale(view) } as O)
+      : r.data;
+  return { ok: true, data, summary: `${asOfLine(view)}\n${r.summary ?? ''}` };
 }

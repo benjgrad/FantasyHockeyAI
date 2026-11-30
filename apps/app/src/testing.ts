@@ -22,7 +22,7 @@ import {
   sessionFromCredentials,
 } from '@fha/yahoo';
 import { createApp, type App } from './app.js';
-import type { AppConfig } from './config.js';
+import { DEFAULT_FRESHNESS, type AppConfig, type FreshnessConfig } from './config.js';
 import type { PushSend } from './push.js';
 import { seededValuate } from './valuations.js';
 import type { LiveLeagueSource, YahooAccess } from './yahoo.js';
@@ -306,7 +306,7 @@ export interface Harness {
 }
 
 export async function startHarness(
-  opts: { chat?: boolean; vapid?: boolean } = {},
+  opts: { chat?: boolean; vapid?: boolean; freshness?: Partial<FreshnessConfig> } = {},
 ): Promise<Harness> {
   const snap = LeagueSnapshot.parse(JSON.parse(readFileSync(FIXTURE, 'utf-8')));
   const dir = mkdtempSync(join(tmpdir(), 'fha-app-'));
@@ -358,6 +358,7 @@ export async function startHarness(
     daemon: false,
     lockPath: join(dir, 'fha.lock'),
     gitSha: 'test-sha',
+    freshness: { ...DEFAULT_FRESHNESS, ...opts.freshness },
   };
   const app = createApp(
     {

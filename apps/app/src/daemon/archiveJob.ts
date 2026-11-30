@@ -5,8 +5,9 @@ import type { RosterStats, Scoreboard } from '@fha/yahoo';
 import { LeagueView, scoringCategories, weekProjection } from '@fha/tools';
 import type { JobEnv } from './jobs.js';
 import { readerFor } from './watchers.js';
+import { nyAt } from './schedule.js';
 
-type Result = { status: 'success' | 'noop'; summary: string };
+type Result = { status: 'success' | 'noop' | 'failed'; summary: string };
 
 /**
  * The matchup archive (D-038): each finished week as Yahoo scored it, kept for retrospectives.
@@ -96,6 +97,8 @@ interface Run {
   reads: number;
   done: { weeks: number; teamWeeks: number; days: number; projections: number };
   notes: string[];
+  /** A finished week Yahoo has not made final, with its last day, when the run stopped on one. */
+  waiting?: { week: number; weekEnd: string };
 }
 
 const more = (r: Run) => r.reads < MAX_READS;
@@ -108,6 +111,7 @@ async function archiveWeeks(r: Run): Promise<void> {
     const sb = await r.scoreboard(w);
     if (sb.matchups.length === 0 || sb.matchups.some((m) => m.status !== 'postevent')) {
       r.notes.push(`week ${w} not final yet`);
+      r.waiting = { week: w, weekEnd: sb.matchups[0]?.weekEnd ?? '' };
       return;
     }
     const body = toArchivedWeek(sb, r.view.settings);
@@ -167,6 +171,21 @@ function archiveProjections(
   }
 }
 
+/**
+ * D-045: a week Yahoo still has not made final `standingsOverdueMs` after its last day ended is a
+ * failed run, so the daemon pushes it (once a day) instead of the standings quietly stopping a
+ * week short. Undefined when nothing is waiting or it is not overdue yet.
+ */
+function overdueText(env: JobEnv, r: Run): string | undefined {
+  const w = r.waiting;
+  if (w === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(w.weekEnd)) return undefined;
+  const ended = nyAt(w.weekEnd, '23:59').getTime();
+  const late = env.now().getTime() - ended;
+  if (late < env.s.config.freshness.standingsOverdueMs) return undefined;
+  const hours = Math.round(late / 3_600_000);
+  return `week ${w.week} is still not final in Yahoo ${hours} h after it ended (${w.weekEnd}); standings stop at week ${w.week - 1}. Other records archived this run: ${r.done.weeks + r.done.teamWeeks + r.done.days + r.done.projections}.`;
+}
+
 export async function archive(env: JobEnv, userId: string): Promise<Result> {
   const { view } = await env.s.league.get(userId);
   const { reader } = readerFor(env.s, userId);
@@ -193,6 +212,8 @@ export async function archive(env: JobEnv, userId: string): Promise<Result> {
   if (!more(r)) r.notes.push(`read cap of ${MAX_READS} reached; the next run continues`);
   const d = r.done;
   const total = d.weeks + d.teamWeeks + d.days + d.projections;
+  const overdue = overdueText(env, r);
+  if (overdue !== undefined) return { status: 'failed', summary: overdue };
   const summary = `${d.weeks} week(s), ${d.teamWeeks} team week(s), ${d.days} day(s), ${d.projections} projection(s) archived in ${r.reads} read(s)${r.notes.length === 0 ? '' : `; ${r.notes.join('; ')}`}`;
   return { status: total === 0 ? 'noop' : 'success', summary };
 }
