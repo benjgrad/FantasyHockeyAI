@@ -728,8 +728,12 @@ Selection is per capability, in `config/league.yaml`, e.g. `{ read: yahooApi, li
 ### 11.1 Stats REST API [V]: public, no authentication
 Base URL: `https://api.nhle.com/stats/rest/en`. Common query parameters:
 `isAggregate=false&isGame=false&start=0&limit=100&cayenneExp=seasonId=20252026%20and%20gameTypeId=2`.
-`gameTypeId=2` means the regular season. **Paginate with `start`/`limit`** until you have `total` rows [V: `total` is returned].
-`limit=-1` may return everything at once **[U]; test it first.**
+`gameTypeId=2` means the regular season. **Paginate with `start`** until you have `total` rows [V: `total` is returned].
+Every response is capped at 100 rows, `limit=-1` included [V 2026-12-01; it returned everything
+until late 2026]. `libs/nhl/src/client.ts` asks for `limit=-1`, sends
+`sort=[{"property":"playerId","direction":"ASC"}]` (honoured [V]) so pages don't drift, advances
+`start` by the rows each page returned, drops a row it has already seen and fails if it ends up
+short of `total` (D-046).
 
 | Endpoint | Fields used | Verified |
 |---|---|---|
@@ -747,9 +751,10 @@ The same reports with `isGame=true` return one row per player per game, carrying
 `gameDate`, `teamAbbrev`, `opponentTeamAbbrev` and `homeRoad`: `skater/summary` (G, A, P, +/-,
 PIM, PPP, SHP, GWG, SOG, TOI), `skater/realtime` (hits, blocks), `skater/faceoffwins`,
 `goalie/summary` (GS, W, L, OTL, GA, SA, SV, SO, TOI). Filter by
-`seasonId=… and gameTypeId=2 and gameDate>="…" and gameDate<="…"`. **`limit=-1` returns the whole
-window** (a month ≈ 8,100 skater rows in ~0.5 s); an explicit `limit` is capped at 100 rows. Bursts
-get 429; pull one report at a time and honour `Retry-After`. Python's default user agent gets 403.
+`seasonId=… and gameTypeId=2 and gameDate>="…" and gameDate<="…"`. Paged like §11.1, sorted by
+`gameId` then `playerId` and keyed by both: a month is about 8,100 skater rows, so about 80 pages.
+`limit=-1` returned a whole window in one response until late 2026; now it is capped at 100
+[V 2026-12-01: 2,772 rows for 11 days took 28 pages]. Bursts get 429; pull one report at a time and honour `Retry-After`. Python's default user agent gets 403.
 Stored in migration 006 (§16); `/v1/player/{id}/game-log` is not used (no hits, blocks or
 faceoffs, one request per player).
 

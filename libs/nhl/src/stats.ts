@@ -55,16 +55,15 @@ function skaterPosition(code: string): 'C' | 'L' | 'R' | 'D' {
 /**
  * Pull one season and merge the reports into per-player rows.
  *
- * Four requests: skater summary (which already carries PIM, SHP and GWG), skater
- * realtime (hits, blocks), skater faceoffs, and goalie summary.
+ * Four reports: skater summary (which already carries PIM, SHP and GWG), skater realtime (hits,
+ * blocks), skater faceoffs, and goalie summary. Each is paged (D-046), and they run one at a
+ * time: the API rate-limits bursts.
  */
 export async function pullSeason(seasonId: string, opts: FetchOptions = {}): Promise<SeasonPull> {
-  const [summary, realtime, faceoffs, goalies] = await Promise.all([
-    getReport<SummaryRow>('skater/summary', seasonId, opts),
-    getReport<RealtimeRow>('skater/realtime', seasonId, opts),
-    getReport<FaceoffRow>('skater/faceoffwins', seasonId, opts),
-    getReport<GoalieRow>('goalie/summary', seasonId, opts),
-  ]);
+  const summary = await getReport<SummaryRow>('skater/summary', seasonId, opts);
+  const realtime = await getReport<RealtimeRow>('skater/realtime', seasonId, opts);
+  const faceoffs = await getReport<FaceoffRow>('skater/faceoffwins', seasonId, opts);
+  const goalies = await getReport<GoalieRow>('goalie/summary', seasonId, opts);
 
   const hitsById = new Map(realtime.data.map((r) => [r.playerId, r]));
   const foById = new Map(faceoffs.data.map((r) => [r.playerId, r]));

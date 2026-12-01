@@ -68,4 +68,36 @@ describe('getReport', () => {
       }),
     ).rejects.toThrow(/no data array/);
   });
+
+  // Since late 2026 `limit=-1` returns 100 rows, which used to cut a season to 100 players.
+  it('pages a season report past a 100-row cap and returns every player once', async () => {
+    const players = Array.from({ length: 940 }, (_, i) => ({ playerId: 8_470_000 + i }));
+    const starts: number[] = [];
+    const fetchImpl = vi.fn((url: string) => {
+      const start = Number(new URL(url).searchParams.get('start'));
+      starts.push(start);
+      return Promise.resolve(ok({ data: players.slice(start, start + 100), total: 940 }));
+    });
+    const res = await getReport<{ playerId: number }>('skater/summary', '20252026', {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      pageDelayMs: 0,
+    });
+    expect(res.data).toHaveLength(940);
+    expect(res.total).toBe(940);
+    expect(starts).toEqual([0, 100, 200, 300, 400, 500, 600, 700, 800, 900]);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain('sort=');
+  });
+
+  it('refuses a season report that stops short of its total', async () => {
+    const fetchImpl = vi.fn((url: string) => {
+      const start = Number(new URL(url).searchParams.get('start'));
+      return Promise.resolve(ok({ data: start === 0 ? [{ playerId: 1 }] : [], total: 5 }));
+    });
+    await expect(
+      getReport('skater/summary', '20252026', {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        pageDelayMs: 0,
+      }),
+    ).rejects.toThrow(/stalled at 1 of 5/);
+  });
 });

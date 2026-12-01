@@ -163,7 +163,10 @@ export function mergeGames(
   return { skaters, goalies };
 }
 
-/** Regular-season games of `season` from `from` to `to` (inclusive dates). Keep it to ~a month. */
+/**
+ * Regular-season games of `season` from `from` to `to` (inclusive dates). Any window works: each
+ * report is paged (D-046). Callers still pull a month at a time to bound one request's work.
+ */
 export async function pullGames(
   q: { season: string; from: string; to: string },
   opts: FetchOptions = {},

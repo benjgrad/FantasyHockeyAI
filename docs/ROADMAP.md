@@ -98,6 +98,17 @@ roster health now share one rule that reads Yahoo's own list of a player's reser
 list means none), so the move is refused before any Yahoo call. Scenario:
 `libs/tools/src/scenarios-2026-11-ir.test.ts`.
 
+**The daily stats job fails no more (D-046, 2026-12-01):** Ben got "The stats job failed …
+NhlApiError: got 100 of 3708 rows; narrow the window" every morning. The NHL stats API now caps
+`limit=-1` at 100 rows [V 2026-12-01: 100 of 2,772 for 2026-11-20..30], so every per-game pull
+failed. A failed pull leaves the last ingested date where it was, so each day's window was
+bigger than the day before and failed again. The same cap had quietly cut season reports
+(`pullSeason`) to 100 players, with no error. Every NHL stats read now pages by `start`, sorted
+by game and player, until it has the response's own `total`. It drops any row it has already
+seen, and fails loudly if it ends up short [V live: 2,772/2,772 game rows in 28 pages, 940/940
+season skaters in 10]. No data repair is needed: the next 05:30 run pulls everything since the
+last good day.
+
 **Standings and win probabilities stay current (D-045, 2026-11-30):** Ben asked that the
 league's standings and probabilities always be up to date. Win probabilities already recomputed
 on every hourly snapshot. Standings, though, came from the archive's single 06:10 run, so a week
@@ -259,7 +270,7 @@ first use and update the row.
 | **U-48** | A player whose day line is all '-' did not play that day (an idle player), and one who played always has numbers | D-038 | Check a scratched-but-dressed backup goalie's day line | PARTLY VERIFIED 2026-10-25 — skaters with no game read '-' in every stat; a dressed backup goalie not checked |
 | **U-01** | Yahoo `?format=json` output is irregular (collections as numerically keyed objects), so we use XML | §10.3 | Request one collection both ways and compare | **VERIFIED 14:15 (PC session)**: plain `json` is irregular (`league` = 2-element array; `teams` = object keyed "0"…"n"). **`format=json_f` is clean** (arrays of `{team}`), and the prototype already uses it. Prefer `json_f` over the XML workaround |
 | **U-02** | Settings field names for the lineup-edit / lock setting | §10.3, §12.4 | Log raw settings on first run and map them | **VERIFIED 14:15 (PC session)**: `league.weekly_deadline = "intraday"` (settings page: "Weekly Deadline: Daily - Today"), `league.roster_type = "date"`, `league.edit_key` = the date currently editable ("2026-09-24"). Also `settings.uses_lock_eliminated_teams = 1`; the settings page says "Lock Benched Players: No" |
-| **U-03** | `limit=-1` may return all NHL rows at once | §11.1 | Try it; fall back to `start`/`limit` pagination | **VERIFIED 12:42** — returns all 940 rows in one response. No pagination implemented |
+| **U-03** | `limit=-1` may return all NHL rows at once | §11.1 | Try it; fall back to `start`/`limit` pagination | **VERIFIED 12:42** — returned all 940 rows in one response. **FALSE since late 2026 [V 2026-12-01]:** `limit=-1` now returns at most 100 rows, the same as an explicit `limit`. Every read pages by `start` (D-046) |
 | **U-04** | `/goalie/summary` field names beyond W/GAA/SV%/SO | §11.1 | Log one row and confirm | **VERIFIED 12:42** — all present: `gamesStarted`, `wins`, `losses`, `otLosses`, `goalsAgainst`, `goalsAgainstAverage`, `savePct`, `saves`, `shotsAgainst`, `shutouts`, `timeOnIce` (**seconds**) |
 | **U-05** | `api-web.nhle.com/v1/schedule/{date}` response shape (`gameWeek[].games[]` with `startTimeUTC`, `homeTeam.abbrev`) | §11.2 | Fetch one date and inspect | **VERIFIED 14:20 (PC session)**: top keys `gameWeek`, `nextStartDate`, `previousStartDate`, `regularSeasonStartDate`/`EndDate`, …; `gameWeek` = 7 days `{date, games[]}`; game has `startTimeUTC` (Z), `homeTeam.abbrev`, `awayTeam.abbrev`, `gameType` (2 = regular), `gameState`, `venueTimezone` |
 | **U-06** | Yahoo stat IDs differ by season/game, so categories must be mapped by `display_name` | §11.3 | Compare stat IDs across two seasons | **VERIFIED FALSE 14:15 (PC session)**: stat IDs are identical in games 453, 465 and 477: G=1 A=2 +/-=4 PIM=5 PPP=8 SHP=11 GWG=12 SOG=14 W=19 GAA=23 SV%=26 SHO=27 HIT=31 BLK=32. Mapping by `display_name` stays harmless |
@@ -342,6 +353,32 @@ PP/+−/GP present; `/skater/realtime` has hits and blockedShots;
 ## Decisions log
 
 Newest first. Each entry says what was decided, why, and what it supersedes.
+
+### D-046 — 2026-12-01 — NHL stats reads page by start offset; a capped response is not an error
+
+**Why.** The daily `stats` job failed every morning with "NhlApiError: got 100 of 3708 rows;
+narrow the window". A live check on 2026-12-01 [V]: `limit=-1` returns 100 rows of the
+window's `total` (2,772 for 2026-11-20..30), with `start=100` serving the next 100. So the
+D-025 assumption that `limit=-1` returns a whole window no longer holds. `getGameRows` refused
+the short page, and `ingestDaily` does not advance `ingest_state` after a failure, so each day's
+window grew and failed again. `getReport` (season reports) never checked `total`, so
+`pullSeason` would silently return 100 players.
+
+**Decided:**
+- `libs/nhl/src/client.ts` has one paging reader. It asks for `limit=-1` (so one request still
+  covers everything if the API honours it again), sends `sort` ascending (by `gameId`,
+  `playerId` for per-game reports; by `playerId` for season reports) [V: the API honours it],
+  and advances `start` by the rows each page actually returned until it reaches `total`.
+- Rows are keyed (player+game, or player). A row repeated on a later page is kept once. Fewer
+  unique rows than `total`, an empty page before `total`, or 500 pages all raise `NhlApiError`.
+  A partial history is never returned (P5).
+- Every page keeps the retry and 429 back-off it had. There is a 200 ms pause between pages
+  (`FetchOptions.pageDelayMs`), and the four season reports now run one at a time, as the
+  per-game ones already did.
+- Ingest windows stay calendar months, because they bound one run's work. They are no longer a
+  correctness requirement.
+
+**Supersedes** the `limit=-1`-only reads of D-025 and U-03.
 
 ### D-045 — 2026-11-30 — Standings catch up within the hour, and every standings or win-probability read says how current it is
 
@@ -1027,9 +1064,9 @@ player's next one to two weeks, and the rest of the season. Projections become *
   `GA×60/GAA`, estimated from shots when no goal was allowed). `getMatchup` and the Team page's
   "This week" show score now, projected final, win % and "decided". Checked against Yahoo live.
 - **Done 2026-10-02 — game history:** migration 006 (`nhl_skater_games`, `nhl_goalie_games`,
-  `nhl_players`, `ingest_state`); `pullGames` reads the stats REST per-game reports with
-  `limit=-1` per date window (an explicit `limit` is capped at 100 rows [V]), one report at a
-  time with 429 back-off. Backfilled 2023-24..2026-27: ~142k skater and ~8.4k goalie games;
+  `nhl_players`, `ingest_state`); `pullGames` reads the stats REST per-game reports per date
+  window, one report at a time with 429 back-off. Each report was one `limit=-1` request
+  until the API capped that at 100 rows too (2026-12); since D-046 every read pages by `start`. Backfilled 2023-24..2026-27: ~142k skater and ~8.4k goalie games;
   every 2025-26 player's game rows sum exactly to the season report (940 skaters, 98 goalies).
   Daemon job `stats` at 05:30 New York catches up from the day before the last one ingested;
   `fha nhl games` backfills. Players map by the seed's NHL id, else an exact unique name (team

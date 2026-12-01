@@ -42,4 +42,27 @@ describe('ingest', () => {
     const past = await ingestSeason(deps, '20252026', { from: '2026-01-01', to: '2026-02-15' });
     expect(past.windows).toBe(2);
   });
+
+  it('keeps the last date on a failed pull, so the next run covers the gap', async () => {
+    const store = openStore(':memory:');
+    const asked: string[] = [];
+    let fail = false;
+    const pull = (q: { season: string; from: string; to: string }): Promise<GamesPull> => {
+      asked.push(`${q.from}..${q.to}`);
+      if (fail) return Promise.reject(new Error('NhlApiError: got 100 of 3708 rows'));
+      return Promise.resolve({ skaters: [game(q.to, Number(q.to.replace(/-/g, '')))], goalies: [] });
+    };
+    const deps = { store, pull, log: () => undefined };
+    await ingestSeason(deps, '20262027', { from: '2026-11-01', to: '2026-11-20' });
+    fail = true;
+    await expect(ingestDaily(deps, '2026-11-25')).rejects.toThrow(/3708/);
+    expect(store.nhlGames.lastDate('20262027')).toBe('2026-11-20');
+    fail = false;
+    asked.length = 0;
+    const r = await ingestDaily(deps, '2026-12-01');
+    expect(r).toMatchObject({ from: '2026-11-19', to: '2026-11-30' });
+    expect(asked).toEqual(['2026-11-19..2026-11-30']);
+    expect(store.nhlGames.lastDate('20262027')).toBe('2026-11-30');
+  });
 });
+
