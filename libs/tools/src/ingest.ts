@@ -3,8 +3,9 @@ import type { Store } from '@fha/store';
 
 /**
  * Pulling game-level history into the store (D-025): a backfill by season and a daily catch-up.
- * Windows are at most a calendar month (the per-game report returns a whole window per request;
- * a month is ~8k rows). Re-pulled games replace their rows, so running twice is harmless.
+ * Windows are at most a calendar month (~8k skater rows, ~80 pages of 100: D-046). A failed pull
+ * leaves the last ingested date alone, so the next run covers the gap. Re-pulled games replace
+ * their rows, so running twice is harmless.
  */
 export type PullGames = (q: { season: string; from: string; to: string }) => Promise<GamesPull>;
 
