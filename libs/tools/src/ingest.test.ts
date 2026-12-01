@@ -50,7 +50,10 @@ describe('ingest', () => {
     const pull = (q: { season: string; from: string; to: string }): Promise<GamesPull> => {
       asked.push(`${q.from}..${q.to}`);
       if (fail) return Promise.reject(new Error('NhlApiError: got 100 of 3708 rows'));
-      return Promise.resolve({ skaters: [game(q.to, Number(q.to.replace(/-/g, '')))], goalies: [] });
+      return Promise.resolve({
+        skaters: [game(q.to, Number(q.to.replace(/-/g, '')))],
+        goalies: [],
+      });
     };
     const deps = { store, pull, log: () => undefined };
     await ingestSeason(deps, '20262027', { from: '2026-11-01', to: '2026-11-20' });
@@ -65,4 +68,3 @@ describe('ingest', () => {
     expect(store.nhlGames.lastDate('20262027')).toBe('2026-11-30');
   });
 });
-
