@@ -90,7 +90,7 @@ describe('actionsFor', () => {
     const drop = plan({ kind: 'addDrop', drop: MARCHAND });
     expect(acts(drop, 'approved', ['needsHuman'])).toEqual(['openInYahoo', 'done', 'dismiss']);
     expect(acts(addDrop, 'approved', ['started'])).toEqual(['openInYahoo', 'done']);
-    expect(acts(addDrop, 'unverified', ['submitted'])).toEqual(['openInYahoo', 'done']);
+    expect(acts(addDrop, 'unverified', ['submitted'])).toEqual(['openInYahoo', 'done', 'dismiss']);
   });
 
   it('a settled plan offers nothing', () => {

@@ -216,7 +216,23 @@ export function describeOutcome(
   }
 }
 
-/** Drop a proposal without doing it: dry run, pending, or handed to Ben → rejected. */
+/**
+ * Close a move that was sent and never confirmed. It is not marked executed (nobody knows it
+ * landed) nor rejected (it was approved): it expires, so it stops counting as an add in flight.
+ * The approval and the `submitted` execution row stay as they are: both are still true.
+ */
+function closeUnverified(store: Store, planId: string, reason: string | undefined): boolean {
+  const why = reason === undefined || reason.trim() === '' ? 'no longer relevant' : reason.trim();
+  return store.decisions.updateStatus(planId, 'expired', {
+    result: `Closed by Ben: ${why}. Yahoo never confirmed this move; its outcome is unknown.`,
+    from: ['unverified'],
+  });
+}
+
+/**
+ * Drop a proposal without doing it: dry run, pending, or handed to Ben → rejected. A move sent
+ * but never confirmed → expired (`closeUnverified`).
+ */
 export function dismissPlan(
   store: Store,
   planId: string,
@@ -226,6 +242,16 @@ export function dismissPlan(
   const card = mustCard(store, planId, ctx);
   if (!card.actions.includes('dismiss') && !card.actions.includes('reject')) {
     throw notActionable(`That decision is ${card.status}; there is nothing to dismiss.`);
+  }
+  if (card.status === 'unverified') {
+    if (!closeUnverified(store, planId, reason)) {
+      throw notActionable('That decision was already settled.');
+    }
+    return {
+      card: mustCard(store, planId, ctx),
+      outcome: 'dismissed',
+      message: 'Closed. Nothing was sent to Yahoo now; the earlier attempt was never confirmed.',
+    };
   }
   const ok =
     card.status === 'pending'

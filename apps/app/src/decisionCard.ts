@@ -57,7 +57,8 @@ export function actionsFor(
   const handedToBen = executions.length > 0 && executions.every((e) => e === 'needsHuman');
   switch (d.status) {
     case 'unverified':
-      return ['openInYahoo', 'done'];
+      // Sent, never confirmed: Ben checks Yahoo and says so, or closes it as no longer relevant.
+      return ['openInYahoo', 'done', 'dismiss'];
     case 'approved':
       if (executions.length === 0 && !lapsed(d.plan, ctx.now)) {
         return auto ? ['execute', 'openInYahoo'] : ['openInYahoo', 'done', 'dismiss'];

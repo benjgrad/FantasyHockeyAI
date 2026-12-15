@@ -8,7 +8,7 @@ when they disagree about how something should be built, the spec wins.*
 unknown verified or falsified, a question answered, a decision made. If a session ends and this
 file doesn't reflect reality, that's a defect.
 
-Last updated: **2026-12-14**
+Last updated: **2026-12-15**
 
 ---
 
@@ -104,8 +104,9 @@ list means none), so the move is refused before any Yahoo call. Scenario:
 moves: Sherwood was dropped alone on 11-12, and Nikishin was added for Nurse on 12-09. On 12-14 data,
 re-adding Sherwood for Nikishin scores −1.1 pts of P(win a week) against a +1.5 bar. Sherwood's edge is
 HIT, which is saturated, and Nikishin is the only one of the two above the free-agent bar (VOFA +1.94
-at D). Ben closed the question on 12-15 as no longer relevant. The stale card stays in the app's
-pending list until he taps **I did it** on it.
+at D). Ben closed the question on 12-15 as no longer relevant. Since D-047 an unverified card has a
+**Dismiss** button, so Ben closes card `48e5bfd0` by tapping **Dismiss** on it once the change deploys.
+That leaves it `expired` ("Closed by Ben … outcome unknown"), not executed.
 Write-up: `docs/investigations/2026-12-14-nikishin-sherwood-add-drop.md`.
 
 **The daily stats job fails no more (D-046, 2026-12-01):** Ben got "The stats job failed …
@@ -249,7 +250,7 @@ Owner **Ben** means it needs his decision or his account; **us** means we can se
 | **Q-004** | Is n8n wanted at all, given the built-in scheduler plus systemd? | Ben | M8 | OPEN — leaning no; scheduler + systemd is sufficient |
 | **Q-005** | Where does ADP come from? | us | §12.5 scarcity, §12.2 step 8 sanity check | **ANSWERED 14:45.** A public consensus board with ADP and multi-position eligibility, in `libs/market`; 252 players joined. Yahoo's own `draft_analysis` is also reachable via the website API if we want it |
 | **Q-011** | Should the chat assistant think harder: effort `xhigh` on Sonnet 5.5 (about 1.5–2× chat's token cost), Opus 5.5 (about 3×), or unchanged? | Ben | Chat reasoning depth (D-041); `config/models.yaml` | OPEN — D-041 shipped the prompt, memory and budget changes without touching the model. Chat cost $8.08 over 142 turns from 10-02 to 11-02 |
-| **Q-012** | The Nikishin / Sherwood add/drop: card `48e5bfd0` (add Nikishin, drop Sherwood) never confirmed. Re-add Sherwood for Nikishin now? | Ben | Card `48e5bfd0` stuck in the pending list | **CLOSED 2026-12-15 by Ben: no longer relevant, Sherwood is not on his team.** Recommendation was to keep Nikishin (the swap scores −1.1 pts of P(win a week) against a +1.5 bar). The stale card still shows in the app until Ben taps I did it on it. See `docs/investigations/2026-12-14-nikishin-sherwood-add-drop.md` |
+| **Q-012** | The Nikishin / Sherwood add/drop: card `48e5bfd0` (add Nikishin, drop Sherwood) never confirmed. Re-add Sherwood for Nikishin now? | Ben | Card `48e5bfd0` stuck in the pending list | **CLOSED 2026-12-15 by Ben: no longer relevant, Sherwood is not on his team.** Recommendation was to keep Nikishin (the swap scores −1.1 pts of P(win a week) against a +1.5 bar). Since D-047, Ben closes card `48e5bfd0` by tapping **Dismiss** on it: it becomes `expired` and leaves the pending list. No hand edit of the database. See `docs/investigations/2026-12-14-nikishin-sherwood-add-drop.md` |
 | **Q-006** | What are the actual league settings? | — | Everything | **ANSWERED 15:20.** 8 teams, H2H categories, 17 rounds, 90 s/pick. Skaters: G A +/- PIM PPP SHP GWG SOG HIT. Goalies: W GAA SV% SHO. Roster C2 LW2 RW2 D4 Util1 G2 BN4 IR2. Intraday lock, rolling waivers, no FAAB, max 3 adds/week |
 
 ---
@@ -364,6 +365,32 @@ PP/+−/GP present; `/skater/realtime` has hits and blockedShots;
 ## Decisions log
 
 Newest first. Each entry says what was decided, why, and what it supersedes.
+
+### D-047 — 2026-12-15 — Ben can dismiss a move that was sent and never confirmed
+
+**Why.** Card `48e5bfd0` (Q-012) was sent to Yahoo on 11-09, never confirmed, and offered only
+**Open in Yahoo** and **I did it**. Ben had moved on, so the card sat in the pending list for five
+weeks. Its only way out was "I did it", which records a move he never made as executed by hand.
+It also kept counting as an add in flight (`unverified` counts toward the weekly add limit).
+
+**Decided:**
+- An `unverified` card offers **Dismiss** next to Open in Yahoo and I did it
+  (`apps/app/src/decisionCard.ts`).
+- Dismissing it moves the decision `unverified` → `expired` (compare-and-set, so a second dismiss is
+  refused with 409). The result reads "Closed by Ben: <his reason, or 'no longer relevant'>. Yahoo
+  never confirmed this move; its outcome is unknown." It is not `executed` (nobody knows it landed)
+  and not `rejected` (it was approved).
+- The approval stays `approved` and the execution row stays `submitted`. Both are still true, and
+  no execution status means "unknown, closed". Nothing re-sends it: the pipeline treats a
+  `submitted` execution as in progress.
+- `expired` is neither live nor landed, so the plan drops out of the weekly add count
+  (`addsThisWeek`, `addsUsedThisWeek`), the conflict checks and the open-decisions list. If the
+  move did land, Yahoo's own transaction log still counts it.
+- Dismissing pending and dry-run cards is unchanged.
+
+**Supersedes:** "an unverified card is open until a read settles it" (`openDecisions`) where Ben
+closes it himself. Test: `apps/app/src/decisionActions.test.ts` ("Ben can close a move sent and
+never confirmed …").
 
 ### D-046 — 2026-12-01 — NHL stats reads page by start offset; a capped response is not an error
 
