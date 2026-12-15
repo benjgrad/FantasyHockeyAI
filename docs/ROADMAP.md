@@ -8,7 +8,7 @@ when they disagree about how something should be built, the spec wins.*
 unknown verified or falsified, a question answered, a decision made. If a session ends and this
 file doesn't reflect reality, that's a defect.
 
-Last updated: **2026-11-30**
+Last updated: **2026-12-14**
 
 ---
 
@@ -97,6 +97,16 @@ writer refused, and Ben suspects the repeats got the session flagged. Validation
 roster health now share one rule that reads Yahoo's own list of a player's reserve seats (an empty
 list means none), so the move is refused before any Yahoo call. Scenario:
 `libs/tools/src/scenarios-2026-11-ir.test.ts`.
+
+**The Nikishin / Sherwood add/drop (Q-012, 2026-12-14):** Ben flagged it as still open. It was card
+`48e5bfd0` (add Nikishin, drop Sherwood), sent on 11-09 and never confirmed by Yahoo, so it sat
+"sent, not confirmed" with no way to dismiss it. Both halves have since happened as separate
+moves: Sherwood was dropped alone on 11-12, and Nikishin was added for Nurse on 12-09. On 12-14 data,
+re-adding Sherwood for Nikishin scores −1.1 pts of P(win a week) against a +1.5 bar. Sherwood's edge is
+HIT, which is saturated, and Nikishin is the only one of the two above the free-agent bar (VOFA +1.94
+at D). Ben closed the question on 12-15 as no longer relevant. The stale card stays in the app's
+pending list until he taps **I did it** on it.
+Write-up: `docs/investigations/2026-12-14-nikishin-sherwood-add-drop.md`.
 
 **The daily stats job fails no more (D-046, 2026-12-01):** Ben got "The stats job failed …
 NhlApiError: got 100 of 3708 rows; narrow the window" every morning. The NHL stats API now caps
@@ -239,6 +249,7 @@ Owner **Ben** means it needs his decision or his account; **us** means we can se
 | **Q-004** | Is n8n wanted at all, given the built-in scheduler plus systemd? | Ben | M8 | OPEN — leaning no; scheduler + systemd is sufficient |
 | **Q-005** | Where does ADP come from? | us | §12.5 scarcity, §12.2 step 8 sanity check | **ANSWERED 14:45.** A public consensus board with ADP and multi-position eligibility, in `libs/market`; 252 players joined. Yahoo's own `draft_analysis` is also reachable via the website API if we want it |
 | **Q-011** | Should the chat assistant think harder: effort `xhigh` on Sonnet 5.5 (about 1.5–2× chat's token cost), Opus 5.5 (about 3×), or unchanged? | Ben | Chat reasoning depth (D-041); `config/models.yaml` | OPEN — D-041 shipped the prompt, memory and budget changes without touching the model. Chat cost $8.08 over 142 turns from 10-02 to 11-02 |
+| **Q-012** | The Nikishin / Sherwood add/drop: card `48e5bfd0` (add Nikishin, drop Sherwood) never confirmed. Re-add Sherwood for Nikishin now? | Ben | Card `48e5bfd0` stuck in the pending list | **CLOSED 2026-12-15 by Ben: no longer relevant, Sherwood is not on his team.** Recommendation was to keep Nikishin (the swap scores −1.1 pts of P(win a week) against a +1.5 bar). The stale card still shows in the app until Ben taps I did it on it. See `docs/investigations/2026-12-14-nikishin-sherwood-add-drop.md` |
 | **Q-006** | What are the actual league settings? | — | Everything | **ANSWERED 15:20.** 8 teams, H2H categories, 17 rounds, 90 s/pick. Skaters: G A +/- PIM PPP SHP GWG SOG HIT. Goalies: W GAA SV% SHO. Roster C2 LW2 RW2 D4 Util1 G2 BN4 IR2. Intraday lock, rolling waivers, no FAAB, max 3 adds/week |
 
 ---
