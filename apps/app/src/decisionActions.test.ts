@@ -213,7 +213,36 @@ describe('a dry-run proposal is actionable', () => {
       await (await act(cookie, planId, 'execute', { confirm: true })).json(),
     );
     expect(result).toMatchObject({ outcome: 'unverified', card: { status: 'unverified' } });
-    expect(result.card.actions).toEqual(['openInYahoo', 'done']);
+    expect(result.card.actions).toEqual(['openInYahoo', 'done', 'dismiss']);
+  });
+
+  // 2026-12-15: card 48e5bfd0 (Nikishin for Sherwood) sat unverified for five weeks after Ben
+  // had moved on; the only way out was "I did it", which would have claimed a move he never made.
+  it('Ben can close a move sent and never confirmed, once, without marking it done', async () => {
+    const { cookie, posts, propose } = await setup({ writer: true, rosterAfter: [GUSTAVSSON] });
+    const planId = await propose({ kind: 'addDrop', add: KUEMPER, drop: GUSTAVSSON });
+    await act(cookie, planId, 'execute', { confirm: true });
+    const week = '2026-09-28T00:00:00-04:00';
+    expect(h.store.decisions.addsThisWeek(week)).toBe(1);
+    const result = DecisionActionResult.parse(await (await act(cookie, planId, 'dismiss')).json());
+    expect(result).toMatchObject({
+      outcome: 'dismissed',
+      card: { status: 'expired', actions: [] },
+      message: 'Closed. Nothing was sent to Yahoo now; the earlier attempt was never confirmed.',
+    });
+    expect(result.card.result).toBe(
+      'Closed by Ben: no longer relevant. Yahoo never confirmed this move; its outcome is unknown.',
+    );
+    expect(posts).toHaveLength(1);
+    expect(h.store.approvals.get(planId)?.status).toBe('approved');
+    expect(h.store.executions.get(`${planId}:0`)?.status).toBe('submitted');
+    expect(h.store.decisions.addsThisWeek(week)).toBe(0);
+    const pending = DecisionList.parse(
+      await (await call(h, '/api/decisions?status=pending', { cookie })).json(),
+    );
+    expect(pending.decisions.map((d) => d.planId)).not.toContain(planId);
+    expect((await act(cookie, planId, 'dismiss')).status).toBe(409);
+    expect((await act(cookie, planId, 'done')).status).toBe(409);
   });
 
   it('a pause since the proposal still wins: denied, nothing sent, still actionable', async () => {

@@ -15,7 +15,7 @@ The waivers agent filed it on 2026-11-09. Its case: +1.0 pt of P(win a typical w
 
 Ben pressed **Do it** at 13:53 UTC on 11-09. Yahoo answered `200` with no redirect, so the app recorded it as **`unverified`** ("sent, not confirmed") [V].
 No roster read ever showed the move, and the card has sat in Ben's pending list ever since.
-An `unverified` card offers only **Open in Yahoo** and **I did it**. It has no Dismiss (`apps/app/src/decisionCard.ts:59`), so Ben had no way to close it.
+An `unverified` card offers only **Open in Yahoo** and **I did it**. It has no Dismiss (`apps/app/src/decisionCard.ts:59`), so Ben had no way to close it (until D-047, §8).
 
 ## 2. What happened since [V]
 
@@ -86,10 +86,12 @@ The decision is Ben's.
 
 To clear card 48e5bfd0 from the pending list, Ben taps **I did it** on it. Yahoo today shows Nikishin on the roster and Sherwood off it, so the fresh read will confirm it (`apps/app/src/confirmDone.ts`).
 The card is then recorded as **executed, done by hand in Yahoo**. That is not quite what happened: the drop (11-12) and the add (12-09, for Nurse) were separate moves.
-The app has no other way to close an `unverified` card today. A proposed ticket covers a proper "superseded" close.
+**Update 2026-12-15 (D-047):** an `unverified` card now has **Dismiss**. Tapping it on card 48e5bfd0 closes
+it as `expired` ("Closed by Ben: no longer relevant. Yahoo never confirmed this move; its outcome is unknown.")
+without claiming the move was made. That is the better way to close this card.
 
 ## 9. Ben's answer
 
 **Closed by Ben, 2026-12-15:** "I still see the question on the platform, but it's no longer relevant -- I don't
 have sherwood." The question is closed, and no move follows from it. Card 48e5bfd0 stays in the app's pending
-list until Ben taps **I did it** on it (§8). Nothing else closes an `unverified` card today.
+list until Ben taps **Dismiss** on it (D-047, §8), once that change has deployed.
