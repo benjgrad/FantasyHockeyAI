@@ -1,5 +1,7 @@
 # FantasyHockeyAI — Roadmap and project state
 
+[Stamkos and Batherson replay](investigations/stamkos-batherson.md) — December 21 raw value favors Stamkos by 1.041, but replacement adjustments leave only 0.048. Yahoo forecast inputs remain unverified.
+
 *This document holds project **state**. `docs/KNOWLEDGE_TRANSFER.md` holds the **specification**
 (how the system works). When the two disagree about what is currently true, this document wins;
 when they disagree about how something should be built, the spec wins.*
