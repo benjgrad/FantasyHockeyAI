@@ -130,3 +130,24 @@ describe('a claim spends waiver priority (U-38)', () => {
     }
   });
 });
+
+it('reconciles the October Stamkos/Batherson raw tie with distinct adjusted values', () => {
+  const lens = rosLensView(run.ctx.view, run.store);
+  const now = valueNow(run.ctx.view, run.store);
+  for (const [key, games, raw, adjusted] of [
+    ['477.p.4471', 9, -0.796777, -0.28229],
+    ['477.p.7636', 11, -0.772362, 0.840666],
+  ] as const) {
+    const projection = lens.view.projection(key);
+    const valuation = lens.view.valuation(key);
+    if (!projection || !valuation) throw new Error(key);
+    expect(lens.players.get(key)?.gpCurrent).toBe(games);
+    expect(projection.gp).toBe(81);
+    for (const category of Object.keys(valuation.z)) {
+      expect(projection.totals[category]).toBeCloseTo((projection.perGame[category] ?? NaN) * 81);
+    }
+    expect(Object.values(valuation.z).reduce((sum, z) => sum + z, 0)).toBeCloseTo(valuation.value, 8);
+    expect(valuation.value).toBeCloseTo(raw, 5);
+    expect(now.players.get(key)?.adjusted).toBeCloseTo(adjusted, 5);
+  }
+});
