@@ -423,8 +423,8 @@ to `ctx.planSink`. They return `{ok:true, data:{planId}}`, and **nothing touches
 | `proposeLineup` | propose | `{date, overrides?: {playerKey, bench:boolean, reason}[]}` → solver output ± overrides | planId | lineup |
 | `proposeAddDrop` | propose | `{add, drop, faabBid?, reason}` | planId | waivers |
 | `proposeWaiverClaim` | propose | `{add, drop?, faabBid?, reason}` | planId | waivers |
-| `proposeTrade` | propose | `{partnerTeamName, give[], get[], note}` | planId | trades |
-| `proposeTradeResponse` | propose | `{transactionKey, action, note?}` | planId | trades |
+| `proposeTrade` | propose | `{partnerTeamName, give[], get[], note?, reason}`; the optional note is checked by `tradeNote.ts` (D-048) | planId | trades |
+| `proposeTradeResponse` | propose | `{transactionKey, action, note?, reason}` (note checked as above) | planId | trades |
 | `proposeDraftPick` | propose | `{playerKey, reason}` (must be in the current `getDraftBoard` candidates) | planId | draft |
 | `askBen` | read | `{question, options?[]}` | queues a question, returns `{queued:true}`; the agent must then end its turn | all |
 | `getGoalieStarts` | read | `{date}` | per goalie of ours: confirmed / likely / notStarting / unknown / noGame / out, P(start) and evidence (Yahoo flag, starter note, teammate) (D-029) | lineup, matchup |
@@ -1128,6 +1128,12 @@ its propose tool, or by answering `noop` with a reason.
   - only Ben's Discord user ID can act, and every button press is re-checked against the plan's status and deadline.
 - **Questions:** `askBen` questions are stored in `questions` and answered with `fha answer <id> <text>` (or in Discord). The
   answer goes into the agent's next run.
+- **Trade notes (D-048):** a trade offer's note goes to the other manager word for word, so the
+  web app's confirm step shows it ("… The note they'll read: "…"" or "…, with no note?",
+  `confirmTextFor` in `apps/app/src/decisionCard.ts`). The note is optional; `libs/tools/src/tradeNote.ts`
+  checks the 200-character limit and rejects model references, strategy and stat pitches.
+  Both tools supply the resolved player names. The whole question must match a supported swap phrase.
+  Blank notes are omitted, and a refused note can be dropped on retry.
 
 ---
 
@@ -1388,6 +1394,10 @@ cases:
 ```
 - `$file: path` can replace any value. It loads `.json`/`.yaml` as parsed data and `.md`/`.txt` as a string.
 - The loader recurses into subdirectories, so `--agent lineup` picks up `scenarios/lineup/**`.
+- Recorded ahead of the runner (checked for shape by `libs/prompts/src/scenarios.test.ts`):
+  `assistant/chat-reasoning-2026-11.yaml` (D-041) and `{assistant,trades}/trade-notes-2026-12.yaml`
+  (D-048). A trade-note case's `expect.note` (`tool`, `allowOmitted`, `maxChars`, rubrics) is judged
+  on every note the run files; no note passes when `allowOmitted` is true.
 - A case fails if **any** expectation fails in more than `(1 − consistencyThreshold)` of its runs.
 
 ### 20.4 Fixtures: recorded league state

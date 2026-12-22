@@ -20,6 +20,7 @@ export * from './tools/leagueEvents.js';
 export * from './tools/leagueCompare.js';
 export * from './tools/proposeRoster.js';
 export * from './tools/proposeTrade.js';
+export * from './tradeNote.js';
 export * from './tools/roster.js';
 export * from './tools/schedule.js';
 export * from './tools/trades.js';

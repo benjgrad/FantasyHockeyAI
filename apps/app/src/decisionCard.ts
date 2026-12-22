@@ -153,6 +153,11 @@ const list = (names: string[]) =>
     ? (names[0] ?? '')
     : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
 
+const noteText = (note: string | undefined) =>
+  note === undefined || note.trim() === ''
+    ? ', with no note?'
+    : `? The note they'll read: "${note.trim()}"`;
+
 /** The exact question the confirm step shows, e.g. "Add Vincent Trocheck and drop Brad Marchand in Yahoo?". */
 export function confirmTextFor(
   plan: Plan,
@@ -173,9 +178,10 @@ export function confirmTextFor(
     case 'lineup':
       return `Set your ${p.date} lineup in Yahoo: ${p.moves.map((m) => `${name(m.playerKey)} to ${m.slot}`).join(', ')}?`;
     case 'tradePropose':
-      return `Offer ${list(p.give.map(name))} to ${teamName(p.partnerTeamKey)} for ${list(p.get.map(name))} in Yahoo?`;
+      // The note goes to the other manager as written, so Ben sees it before he says yes (D-048).
+      return `Offer ${list(p.give.map(name))} to ${teamName(p.partnerTeamKey)} for ${list(p.get.map(name))} in Yahoo${noteText(p.note)}`;
     case 'tradeRespond':
-      return `${p.action === 'accept' ? 'Accept' : 'Reject'} the trade giving ${list(p.give.map(name))} for ${list(p.get.map(name))} in Yahoo?`;
+      return `${p.action === 'accept' ? 'Accept' : 'Reject'} the trade giving ${list(p.give.map(name))} for ${list(p.get.map(name))} in Yahoo${noteText(p.note)}`;
     case 'draftPick':
       return `Draft ${name(p.playerKey)}?`;
   }
