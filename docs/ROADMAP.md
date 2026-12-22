@@ -8,7 +8,7 @@ when they disagree about how something should be built, the spec wins.*
 unknown verified or falsified, a question answered, a decision made. If a session ends and this
 file doesn't reflect reality, that's a defect.
 
-Last updated: **2026-12-15**
+Last updated: **2026-12-22**
 
 ---
 
@@ -90,6 +90,17 @@ Ben's lasting lessons (`rememberGuidance`), and every agent starts from them. Fo
 keep the tool results of the last three answers. Waivers and trades get more tool rounds.
 - **Still Ben's:** whether chat should think harder or run on Opus (Q-011); restart `fha-app`
   to load the new prompts and migration 013.
+
+**Plain-language recommendations (D-048, 2026-12-22):** in the 12-21 chat the assistant called
+Stamkos and free agent Batherson nearly even without saying that Stamkos is the clearly better
+scorer and the tie is the replacement level at Batherson's position. It also mixed lenses after
+Ben cited Yahoo, used NHL stats six days old without a word, and moved the suggested drop from
+Stamkos to McAvoy to Nikishin without comparing them (`docs/investigations/stamkos-batherson.md`).
+Chat now leads with the move and its main tradeoff in hockey terms. It keeps scoring, replacement
+value, lens and horizon apart, flags stale evidence, and re-checks every candidate when Ben pushes
+back. `getPlayerValue` prints each player's replacement level, and every as-of line says when the
+NHL stats trail the Yahoo read. Valuation and approval gates are unchanged. Three new scenarios are
+recorded, and they are scored once the runner exists (M9).
 
 **Reserve seats are Yahoo's call (D-044, 2026-11-18):** the lineup agent kept moving MacKinnon (O)
 to IR, a seat Yahoo does not offer an O player; each try loaded Yahoo's lineup page before the
@@ -365,6 +376,56 @@ PP/+−/GP present; `/skater/realtime` has hits and blockedShots;
 ## Decisions log
 
 Newest first. Each entry says what was decided, why, and what it supersedes.
+
+### D-048 — 2026-12-22 — Chat explains a recommendation in plain language and re-checks the whole decision when challenged
+
+**Why.** Ben's 2026-12-21 chat, audited in `docs/investigations/stamkos-batherson.md` (ticket
+22a10576):
+- **Measures stood in for each other.** To free a seat for a goalie the assistant offered Stamkos,
+  first because he was benched that day, then on his VOFA (+0.05 over Batherson) and VOLS (−0.45).
+  It never said that Stamkos leads by 1.04 in raw ROS value and that Batherson's replacement
+  level, 0.99 lower, erases that lead. A small VOFA read as "Batherson is as good".
+- **Lenses and horizons were mixed.** After Ben said Yahoo has Stamkos clearly ahead, the reply set
+  a seed per-game plus/minus beside updated totals. It quoted 19 goals in 35 games where the
+  stored games had 18 in 34.
+- **Stale evidence went unflagged.** The stored NHL games ran through 12-15 on a 12-21 read.
+  `asOfLine` printed the date, but nothing said it lagged, and `getPlayerValue` did not print it.
+- **The answer drifted on challenge.** The suggested drop moved Stamkos → McAvoy → Nikishin, each
+  time to the next name. McAvoy has the stronger case this week (Week CWA +0.410 vs +0.229), and
+  Nikishin the larger season cushion (VOFA +2.07 vs +0.36). No single drop wins on both horizons.
+
+**Decided:**
+- **Assistant prompt 1.8.0:**
+  - A roster recommendation leads with the move in hockey terms and why. The second sentence
+    explains the main tradeoff even when naming a runner-up. Labelled numbers follow.
+  - When comparing players, scoring (ROS value, per-category output) is kept apart from replacement
+    value (VOLS/Adj./VOFA), preseason from rest-of-season rates, and this week (Week CWA) from the
+    season (CWA, VOFA). When the horizons disagree, the reply says which one the call serves.
+  - Before a close call, chat quotes the NHL stats date and flags a lag, STALE or LOW CONFIDENCE.
+    Numbers from outside the tools are labelled and never mixed in.
+  - When Ben challenges a drop, start or add, chat re-reads every candidate in that turn
+    (findPickups, or getRoster plus getPlayerValue) on both horizons. It says whether the call
+    stands, changes or depends on the horizon, and which evidence decided it. When he cites a
+    source it can't read (Yahoo's projections), it says so.
+- **Display only, in the tools:**
+  - `getPlayerValue` leads with the as-of line. Each player prints `replacement level at <pos>`
+    (ROS value − VOLS, the seed's position label), so the scoring and positional parts of VOLS show.
+  - `asOfLine` adds "NHL stats lag the Yahoo read by N days" when the stats trail the read's ET
+    date by more than 2 days (`statsLagDays`). It may also fire over the Christmas and All-Star
+    breaks, which is still true.
+- **Unchanged:** every valuation computation (`libs/model`, `valuationLens`, `valueNow`),
+  `findPickups` scoring, validation, permissions and the proposal and approval pipeline (P1, P2).
+- **Evals:**
+  - `tools/eval/scenarios/assistant/chat-reasoning-2026-12.yaml` has three cases:
+    `stamkos-batherson-scoring-vs-replacement`, `yahoo-challenge-rechecked` and
+    `drop-candidates-reassessed`.
+  - Two new failure classes: `mixed-measures` and `shifting-answer`.
+  - Ben's words are reconstructed from the audit. Replace them with his verbatim words when a case
+    is recorded for scoring (snapshot `live-2026-12-21`).
+  - `libs/prompts/src/scenarios.test.ts` now checks every file in that directory.
+  - `libs/tools/src/valueExplain.test.ts` replays the 10-24 fixtures: Stamkos and Batherson score
+    almost alike, and Batherson is measured from a replacement level about 1.1 lower.
+- **Not done:** Q-011 (chat model and effort) stays open.
 
 ### D-047 — 2026-12-15 — Ben can dismiss a move that was sent and never confirmed
 

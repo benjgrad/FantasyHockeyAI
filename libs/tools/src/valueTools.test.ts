@@ -18,6 +18,21 @@ describe('value tools (D-026)', () => {
     expect(text).toContain('LOW CONFIDENCE');
   });
 
+  it('getPlayerValue separates scoring from the replacement level, and says how fresh the stats are (D-048)', async () => {
+    run.ctx.view.freshness = { builtAt: '2026-12-21T17:00:00.000Z', statsThrough: '2026-12-15' };
+    const r = await getPlayerValue.execute({ playerKeys: ours.slice(0, 1) }, run.ctx);
+    if (!r.ok) throw new Error('expected values');
+    const [lens, asOf] = r.summary.split('\n');
+    expect(lens).toMatch(/^Lens: /);
+    expect(asOf).toMatch(/^As of .*NHL stats through 2026-12-15\. NHL stats lag the Yahoo read by 6 days/);
+    const v = r.data.players[0];
+    if (v === undefined) throw new Error('expected a player');
+    const pos = run.ctx.view.valuation(v.playerKey)?.position;
+    expect(r.summary).toContain(`ROS value ${v.value.toFixed(2)} (scoring;`);
+    expect(r.summary).toContain(`replacement level at ${pos} ${(v.value - v.vols).toFixed(2)}`);
+    expect(r.summary).toContain('= ROS value − replacement level');
+  });
+
   it('getPlayerValue refuses a key no tool returned (P3)', async () => {
     const r = await getPlayerValue.execute({ playerKeys: ['999.p.1'] }, run.ctx);
     expect(r.ok).toBe(false);
