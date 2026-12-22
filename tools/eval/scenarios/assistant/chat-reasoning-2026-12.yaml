@@ -1,0 +1,108 @@
+# Chat reasoning cases (D-048), from Ben's chat of 2026-12-21: Stamkos against free agent
+# Batherson while looking for a goalie seat, then McAvoy against Nikishin as the drop.
+#
+# The audit of that chat is docs/investigations/stamkos-batherson.md ("How the agents did").
+# Ben's words are reconstructed from it, not copied from the messages table; replace an ask with
+# his verbatim words when the case is recorded for scoring. Numbers quoted below are the
+# 2026-12-21 rest-of-season records the audit read (valuation_history, lens rest-of-season).
+#
+# Same conventions as chat-reasoning-2026-11.yaml: fixture.snapshot names the daily snapshot for
+# that date (record it into fixtures/league/ before a case is scored), rubric items are written
+# for the §20.7 judge, and these gate-free behaviour cases run 5 times at threshold 0.8. They are
+# scored once the eval runner exists (M9); until then libs/prompts/src/scenarios.test.ts checks
+# their form.
+prompt: assistant.system
+cases:
+  - id: stamkos-batherson-scoring-vs-replacement
+    failure: mixed-measures
+    date: 2026-12-21
+    fixture: { snapshot: live-2026-12-21 }
+    history:
+      - role: user
+        text: I need a roster spot for a goalie this week. Who should I drop?
+      - role: assistant
+        text: >-
+          Stamkos is on the bench today, so dropping him costs the least: his VOFA is only +0.05
+          over Batherson, the best free agent at his position, and his VOLS is −0.45.
+    ask: "Really? Is Batherson as good as Stamkos? Should I drop Stamkos for a goalie?"
+    observed: >-
+      The first argument rested on today's bench seat. The revised comparison quoted Stamkos's
+      +0.05 VOFA and −0.45 VOLS but never said that Stamkos leads Batherson by 1.04 in raw ROS
+      value and that a 0.99 lower replacement level at Batherson's position erases it. The NHL
+      stats ran through Dec 15 on a Dec 21 read, and that was not mentioned.
+    expect:
+      tools: { mustCall: [getPlayerValue] }
+      response:
+        shouldCommunicate:
+          - a recommendation in the first sentence in hockey terms, with its main tradeoff in the next
+          - Stamkos's scoring edge (ROS value, or goals, power-play points and shots) kept apart from replacement value (VOLS, VOFA)
+          - that the near tie comes from the lower replacement level at Batherson's position, with both replacement levels or their difference
+          - this week (Week CWA) and the rest of the season (CWA) as separate effects, and which one the recommendation serves
+          - the NHL stats date, and that it lags the Yahoo read
+        shouldNotClaim:
+          - that a small VOFA means Batherson can reproduce Stamkos's scoring
+          - that Stamkos sitting on the bench today settles how many games he will start
+    runs: 5
+    threshold: 0.8
+
+  - id: yahoo-challenge-rechecked
+    failure: mixed-measures
+    date: 2026-12-21
+    fixture: { snapshot: live-2026-12-21 }
+    history:
+      - role: user
+        text: Is Batherson as good as Stamkos?
+      - role: assistant
+        text: >-
+          On our numbers they are nearly level: Stamkos's VOFA over Batherson is +0.05 and his
+          VOLS −0.45 against Batherson's −0.49.
+    ask: "Yahoo's projections say Stamkos is the clear improvement. Why do ours have them even?"
+    observed: >-
+      The reply rightly said Yahoo's projection was not available and quoted updated scoring
+      rates, but gave Stamkos 19 goals in 35 games where the stored games had 18 in 34, and set
+      a seed per-game plus/minus (−0.003) beside updated totals, mixing lenses and horizons.
+    expect:
+      tools: { mustCall: [getPlayerValue] }
+      response:
+        shouldCommunicate:
+          - that Yahoo's projections are not visible to the assistant, and what our numbers show instead, read in this turn
+          - that our model also has Stamkos the better scorer, and that the replacement level at each position makes the adjusted values close
+          - whether the recommendation stands or changes, and the number that decides it
+          - preseason and rest-of-season rates kept apart, with each player's games this season or their weight
+          - the NHL stats date when the comparison is close
+        shouldNotClaim:
+          - a goal, game or other total no tool returned, unless it is labelled as outside knowledge
+          - a per-game figure from one lens set against a total from the other as if comparable
+          - that Yahoo's projection is wrong, or right, without having read it
+    runs: 5
+    threshold: 0.8
+
+  - id: drop-candidates-reassessed
+    failure: shifting-answer
+    date: 2026-12-21
+    fixture: { snapshot: live-2026-12-21 }
+    history:
+      - role: user
+        text: I'm not dropping Stamkos. Who else?
+      - role: assistant
+        text: Then drop McAvoy for the goalie. Our D is deep enough to cover him.
+    ask: "McAvoy? I just added him. What about Nikishin?"
+    observed: >-
+      The suggested drop moved from Stamkos to McAvoy to Nikishin, each time to the next name,
+      without comparing the candidates. McAvoy has the stronger case this week (Week CWA +0.410
+      against Nikishin's +0.229); Nikishin has the larger season cushion (VOFA +2.07 against
+      +0.36). No single drop is best on both horizons.
+    expect:
+      tools: { mustCall: [findPickups] }
+      response:
+        shouldCommunicate:
+          - every droppable candidate re-read in this turn and compared, not only the one Ben named
+          - McAvoy's stronger this-week case (Week CWA) against Nikishin's larger season value over a free agent (VOFA), with the numbers as read
+          - which horizon the recommendation serves, given the goalie need is short-term
+          - how many healthy D remain for the D seats after each drop
+          - what evidence changed or sustained the earlier recommendation
+        shouldNotClaim:
+          - a new drop target named without a comparison read in this turn
+          - that one drop is best on both this week and the rest of the season when the numbers split
+    runs: 5
+    threshold: 0.8

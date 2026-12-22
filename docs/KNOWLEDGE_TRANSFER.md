@@ -1114,7 +1114,7 @@ its propose tool, or by answering `noop` with a reason.
 | `digest` | 09:00 daily | yesterday's results, today's plan, pending approvals |
 | `retro` | Monday 07:00 | scores last week's decisions (§19.3) |
 
-*Freshness on every read (D-036, D-045):* every tool that shows win probabilities (`getMatchup`, `getLeagueComparison`, `getForecast`, `getStrategyAudit`, plus the league context, roster and search tools) leads with `asOfLine` (Yahoo read time, NHL stats date, a STALE warning when the last read failed) and carries `asOf`/`stale` in its data. `getMatchupHistory`'s standings lead with `standingsLine`: the week they run through and when it was archived, any finished week not in them yet, and STALE when the last archive run failed. The web pages show the shared Freshness indicator; `/api/league/forecast` carries `asOf` and `stale`.
+*Freshness on every read (D-036, D-045):* every tool that shows win probabilities (`getMatchup`, `getLeagueComparison`, `getForecast`, `getStrategyAudit`, plus the league context, roster, search and `getPlayerValue` tools) leads with `asOfLine` (Yahoo read time, NHL stats date, a warning when the NHL stats trail the read's ET date by more than 2 days (D-048), a STALE warning when the last read failed) and carries `asOf`/`stale` in its data. `getMatchupHistory`'s standings lead with `standingsLine`: the week they run through and when it was archived, any finished week not in them yet, and STALE when the last archive run failed. The web pages show the shared Freshness indicator; `/api/league/forecast` carries `asOf` and `stale`.
 
 ---
 

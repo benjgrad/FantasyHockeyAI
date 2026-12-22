@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LeagueSnapshot, Plan } from '@fha/core';
 import type { ToolResult } from '@fha/llm';
-import { asOfLine, staleWarning } from './freshness.js';
+import { asOfLine, staleWarning, statsLagDays } from './freshness.js';
 import { decisionsBlock } from './openDecisions.js';
 import { proposeWaiverClaim } from './tools/proposeRoster.js';
 import { getLeagueContext, searchPlayers } from './tools/league.js';
@@ -137,6 +137,23 @@ describe('as-of line (4b)', () => {
     expect(summary(await getRoster.execute({}, ctx))).toContain(line);
     expect(summary(await searchPlayers.execute({ sort: [{ by: 'value', order: 'desc' }], status: 'FA' }, ctx))).toContain(line);
     expect(summary(await getLeagueContext.execute({}, ctx))).toContain(line);
+  });
+
+  it('stats that trail the Yahoo read by more than two days are flagged (D-048)', async () => {
+    const { ctx } = testRun();
+    // 2026-12-21: the read was current but the stored games stopped at 12-15.
+    ctx.view.freshness = { builtAt: '2026-12-21T17:00:00.000Z', statsThrough: '2026-12-15' };
+    expect(statsLagDays(ctx.view)).toBe(6);
+    expect(asOfLine(ctx.view)).toBe(
+      'As of Dec 21, 12:00 PM ET (Yahoo read); NHL stats through 2026-12-15. NHL stats lag the Yahoo read by 6 days: games after 2026-12-15 are not in the updated rates; say so before relying on a close comparison.',
+    );
+    expect(summary(await getRoster.execute({}, ctx))).toContain('lag the Yahoo read by 6 days');
+    // The normal overnight gap, and two days, say nothing; the date is the read's ET day.
+    ctx.view.freshness = { builtAt: '2026-12-22T03:00:00.000Z', statsThrough: '2026-12-19' };
+    expect(statsLagDays(ctx.view)).toBe(2);
+    expect(asOfLine(ctx.view)).not.toMatch(/lag/);
+    ctx.view.freshness = { builtAt: '2026-12-21T17:00:00.000Z' };
+    expect(statsLagDays(ctx.view)).toBeUndefined();
   });
 
   it('a stale view carries the warning everywhere', async () => {
