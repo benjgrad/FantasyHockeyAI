@@ -128,7 +128,9 @@ describe('YahooWebWriter.proposeTrade', () => {
     const res = await writer(y.fetchImpl).proposeTrade(noNote);
     expect(res.status).toBe('submitted');
     expect(y.calls).toHaveLength(2);
-    expect(y.calls[1]?.init.body).toBe(OBSERVED_SEND);
+    const sendBody = y.calls[1]?.init.body;
+    expect(sendBody).toContain('&note=&');
+    expect(sendBody).toBe(OBSERVED_SEND);
   });
 
   it('never sends when Yahoo’s review is not our trade', async () => {

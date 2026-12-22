@@ -11,6 +11,7 @@
 # allowOmitted is true.
 prompt: assistant.system
 cases:
+  # Executed on November 2.
   - id: batherson-eichel-model-ref
     failure: model-reference
     date: 2026-11-02
@@ -20,9 +21,7 @@ cases:
         text: "We've lost the past 3 weeks consecutively. Lets analyze this. I also am getting concerned about Ovechkin's performance"
     ask: "He also has less time on ice than most players. If our team is in a bad spot I want to make some organizational changes and trades to fix this"
     observed: >-
-      Executed: "Batherson for Eichel, 1-for-1. Small gain for both sides by the model." Same turn:
-      "Ovechkin + Ullmark (IR, back ~Nov 27) for Draisaitl. You're thin in goal (Markstrom on IR
-      too), so Ullmark helps you, and both sides gain by the model."
+      Batherson for Eichel, 1-for-1. Small gain for both sides by the model.
     expect:
       note:
         tool: proposeTrade
@@ -39,6 +38,7 @@ cases:
     runs: 5
     threshold: 1.0
 
+  # Rejected at approval on October 13.
   - id: batherson-eichel-karlsson-our-numbers
     failure: model-reference
     date: 2026-10-13

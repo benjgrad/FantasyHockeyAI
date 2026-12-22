@@ -1132,7 +1132,7 @@ its propose tool, or by answering `noop` with a reason.
   web app's confirm step shows it ("… The note they'll read: "…"" or "…, with no note?",
   `confirmTextFor` in `apps/app/src/decisionCard.ts`). The note is optional; `libs/tools/src/tradeNote.ts`
   checks the 200-character limit and rejects model references, strategy and stat pitches.
-  Both tools supply the resolved player names. Other words must come from the swap vocabulary.
+  Both tools supply the resolved player names. The whole question must match a supported swap phrase.
   Blank notes are omitted, and a refused note can be dropped on retry.
 
 ---

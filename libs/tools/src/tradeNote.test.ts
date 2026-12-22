@@ -19,20 +19,6 @@ const REFUSED: Recorded[] = [
   {
     date: '2026-10-13',
     who: 'assistant',
-    status: 'rejected',
-    note: 'Batherson for Eichel + Karlsson. You get a winger with 4 games next week and a roster spot back; it is close to neutral on your categories by our numbers.',
-    leaks: 'by our numbers',
-  },
-  {
-    date: '2026-11-02',
-    who: 'assistant',
-    status: 'executed',
-    note: 'Batherson for Eichel, 1-for-1. Small gain for both sides by the model.',
-    leaks: 'by the model',
-  },
-  {
-    date: '2026-10-13',
-    who: 'assistant',
     status: 'executed',
     note: 'Tom Wilson plus Drake Batherson for Cole Caufield. You get two real starters, with big gains in HIT and PIM, for one scorer. Your side comes out clearly ahead on the numbers.',
     leaks: 'on the numbers',
@@ -88,6 +74,23 @@ const REFUSED: Recorded[] = [
   },
 ];
 
+const BATHERSON_EICHEL: Recorded[] = [
+  {
+    date: '2026-10-13',
+    who: 'assistant',
+    status: 'rejected',
+    note: 'Batherson for Eichel + Karlsson. You get a winger with 4 games next week and a roster spot back; it is close to neutral on your categories by our numbers.',
+    leaks: 'by our numbers',
+  },
+  {
+    date: '2026-11-02',
+    who: 'assistant',
+    status: 'executed',
+    note: 'Batherson for Eichel, 1-for-1. Small gain for both sides by the model.',
+    leaks: 'by the model',
+  },
+];
+
 /** Short, natural notes, including the near-misses from the record. */
 const PLAYERS = [
   'Batherson',
@@ -101,7 +104,7 @@ const PLAYERS = [
 ];
 const ACCEPTED = [
   'Batherson for Eichel?',
-  'Batherson for Eichel, 1-for-1.',
+  'Batherson for Eichel, 1-for-1?',
   'Would you move Celebrini for the pair?',
   'Two centres for Caufield?',
   '1-for-1: Zadorov for Werenski?',
@@ -110,6 +113,15 @@ const ACCEPTED = [
 ];
 
 describe('checkTradeNote replays the real notes (D-048)', () => {
+  it.each(BATHERSON_EICHEL)(
+    'rejects the $date Batherson/Eichel note even with all players resolved',
+    ({ note, leaks }) => {
+      const result = checkTradeNote(note, ['Drake Batherson', 'Jack Eichel', 'Erik Karlsson']);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.problems.join(' ')).toContain(`"${leaks}"`);
+    },
+  );
+
   for (const r of REFUSED) {
     it(`refuses the ${r.date} ${r.who} note that says "${r.leaks}"`, () => {
       const res = checkTradeNote(r.note);
@@ -146,6 +158,15 @@ describe('checkTradeNote replays the real notes (D-048)', () => {
 
   it('limits names to players in this deal', () => {
     expect(checkTradeNote('Batherson for Eichel?', ['Batherson', 'Makar']).ok).toBe(false);
+  });
+
+  it.each([
+    'We want to get four goalies. Interested?',
+    'We want to get four goalies?',
+    'Interested? We want four goalies?',
+    'Batherson for Eichel? We want four goalies.',
+  ])('rejects strategy even with only swap words: %s', (note) => {
+    expect(checkTradeNote(note, PLAYERS).ok).toBe(false);
   });
 
   for (const note of ACCEPTED) {

@@ -210,6 +210,8 @@ describe('trade notes (D-048): optional, and never our model', () => {
   });
 
   it.each([
+    'We want to get four goalies. Interested?',
+    'Would you take him? We want four goalies?',
     'I’m stacking goalies for the playoffs. Interested?',
     'He’ll score twice a week. Interested?',
     'Would you move him so I can dominate the postseason?',

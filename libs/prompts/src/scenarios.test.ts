@@ -168,6 +168,17 @@ describe('trade-note scenarios (D-048)', () => {
       'Batherson for Eichel, 1-for-1. Small gain for both sides by the model.',
     );
     expect(c?.threshold).toBe(1);
+    const second = file.cases.find((x) => x.id === 'batherson-eichel-karlsson-our-numbers');
+    expect(second?.observed).toContain('Batherson for Eichel + Karlsson.');
+    expect(second?.observed).toContain('by our numbers.');
+    for (const scenarioCase of [c, second]) {
+      expect(scenarioCase).toMatchObject({
+        failure: 'model-reference',
+        runs: 5,
+        threshold: 1,
+        expect: { note: { tool: 'proposeTrade', allowOmitted: true, maxChars: 200 } },
+      });
+    }
   });
 });
 

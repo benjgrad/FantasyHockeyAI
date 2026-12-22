@@ -58,29 +58,43 @@ export const STAT_PITCHES: readonly NoteRule[] = [
   },
 ];
 
-// Keep explanations out even when none of the diagnostic patterns above match.
-// Names come from the resolved players on the two sides, never from the model.
-const swapWords = new Set(
-  `
-  a an the for in on of to with and or plus here this that these those it them him both
-  you your my me us we would could can do does is are be take give get send move deal
-  swap trade exchange straight up pair package return work works sound good fair open
-  interested interest any how about what think consider willing want like instead
-  one two three four 1 2 3 4 player players centre centres center centers winger wingers
-  wing wings forward forwards defenseman defensemen defenceman defencemen d blue line
-  goalie goalies goaltender goaltenders c lw rw g
-`
-    .trim()
-    .split(/\s+/),
-);
+// Match the entire question. An inventory of permitted words also allows sentences
+// like "We want to get four goalies", which disclose plans beyond the offer.
+function swapQuestion(note: string, players: readonly string[]): boolean {
+  if (!note.endsWith('?') || /[\r\n]/.test(note)) return false;
+  const normalize = (s: string) => s.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const names = new Set<string>();
+  for (const player of players) {
+    const full = normalize(player);
+    if (!full) continue;
+    names.add(full);
+    names.add(full.slice(full.lastIndexOf(' ') + 1));
+  }
+  const side = (text: string) => {
+    if (/^(?:the pair|both|the package|him|them)$/.test(text)) return true;
+    if (
+      /^(?:a|one|two|three|four|one of your) (?:centres?|centers?|wingers?|forwards?|goalies?|defen[cs]e(?:man|men))$/.test(
+        text,
+      )
+    )
+      return true;
+    const parts = text.split(/, (?:and )?| and | \+ | plus /);
+    return parts.length <= 4 && parts.every((part) => names.has(part));
+  };
 
-function words(text: string): string[] {
-  return (
-    text
-      .normalize('NFC')
-      .toLowerCase()
-      .match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+  const question = normalize(note.slice(0, -1));
+  if (/^(?:straight swap|interested|does this work for you|would you do this)$/.test(question))
+    return true;
+  const deal = question.replace(
+    /^(?:would you (?:do|take|move|trade|swap|consider)|any interest in|interested in|how about|what about|open to) /,
+    '',
   );
+  if (/^[1-4]-for-[1-4](?: here)?$/.test(deal)) return true;
+  const sides = deal
+    .replace(/^[1-4]-for-[1-4]: /, '')
+    .replace(/, [1-4]-for-[1-4]$/, '')
+    .split(' for ');
+  return sides.length === 2 && sides.every(side);
 }
 
 const FIX =
@@ -109,10 +123,10 @@ export function checkTradeNote(
     const m = rule.pattern.exec(note);
     if (m !== null) problems.push(`The note mentions "${m[0]}" (${rule.why}).`);
   }
-  const names = new Set(playerNames.flatMap(words));
-  const other = words(note).find((word) => !swapWords.has(word) && !names.has(word));
-  if (other && problems.length === 0) {
-    problems.push(`Keep to the players and swap terms. Remove "${other}" or omit the note.`);
+  if (problems.length === 0 && !swapQuestion(note, playerNames)) {
+    problems.push(
+      'Ask only about the swap, using the players in this deal or a short question like "Straight swap?".',
+    );
   }
   if (problems.length === 0) return { ok: true, note };
   return { ok: false, problems: [`Trade note refused: ${problems.join(' ')} ${FIX}`] };

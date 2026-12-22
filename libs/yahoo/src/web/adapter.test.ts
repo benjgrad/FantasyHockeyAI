@@ -268,7 +268,13 @@ describe('YahooWebAdapter trade proposals (U-23)', () => {
       expectedGain: 0.4,
     });
     expect((await withTrades([], writer).execute(bare)).status).toBe('submitted');
-    expect(seen).toHaveLength(1);
+    expect(seen).toStrictEqual([
+      {
+        partnerTeamKey: THEM,
+        give: ['477.p.7117', '477.p.4351'],
+        get: ['477.p.7908'],
+      },
+    ]);
     expect(seen[0]).not.toHaveProperty('note');
   });
 

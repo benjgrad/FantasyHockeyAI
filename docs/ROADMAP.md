@@ -408,7 +408,7 @@ the trades agent wrote them, through the same `proposeTrade` tool. The trades pr
   its numbers, our valuation or strategy terms, a projection, pace, stat line (including hyphenated totals) or double-digit figure, or runs over 200
   characters (`libs/tools/src/tradeNote.ts`). The refusal is a fixable attempt (`rejectAttempt`);
   dropping the note always passes. Trim before checking length, so even a long blank note is omitted.
-  Both tools restrict the wording to common swap terms and names from the resolved deal.
+  Both tools check the entire question against supported swap phrases and resolved player names.
   This can reject an unusual question. Retry without a note in that case.
 - A trade with no note sends `note=` empty, exactly as Ben's own recorded send did (`trade.test.ts`).
 - The confirm step for offers and responses shows the note ("… in Yahoo? The note they'll read: "…"" or "…, with no
