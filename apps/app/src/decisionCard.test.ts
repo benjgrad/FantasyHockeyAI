@@ -214,7 +214,11 @@ describe('confirmTextFor', () => {
       expectedGain: 1,
     });
     expect(confirmTextFor(trade, name, () => 'The Rivals')).toBe(
-      'Offer Brad Marchand to The Rivals for Vincent Trocheck in Yahoo?',
+      'Offer Brad Marchand to The Rivals for Vincent Trocheck in Yahoo, with no note?',
+    );
+    const withNote = plan({ ...trade.payload, note: 'Marchand for Trocheck?' });
+    expect(confirmTextFor(withNote, name, () => 'The Rivals')).toBe(
+      'Offer Brad Marchand to The Rivals for Vincent Trocheck in Yahoo? The note they\'ll read: "Marchand for Trocheck?"',
     );
   });
 });

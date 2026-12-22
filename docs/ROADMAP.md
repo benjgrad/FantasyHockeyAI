@@ -98,6 +98,15 @@ roster health now share one rule that reads Yahoo's own list of a player's reser
 list means none), so the move is refused before any Yahoo call. Scenario:
 `libs/tools/src/scenarios-2026-11-ir.test.ts`.
 
+**Trade notes are optional, short and never our analysis (D-048, 2026-12-22):** Ben's audit of
+the notes sent with trade offers (follow-up to the Stamkos/Batherson report, ticket 22a10576)
+found the model leaking into them ("Batherson for Eichel, 1-for-1. Small gain for both sides by
+the model.", executed 11-02; "VOLS +2.05"), stat pitches, roster critiques, "Hi Michael" and the
+same greeting and "happy to tweak" closer every time. Notes are now optional and default to
+none; otherwise one short casual question about the deal. Code refuses model, value and strategy
+references and stat pitches, and the confirm step shows the note Ben is approving. Recorded cases:
+`tools/eval/scenarios/{assistant,trades}/trade-notes-2026-12.yaml`.
+
 **The Nikishin / Sherwood add/drop (Q-012, 2026-12-14):** Ben flagged it as still open. It was card
 `48e5bfd0` (add Nikishin, drop Sherwood), sent on 11-09 and never confirmed by Yahoo, so it sat
 "sent, not confirmed" with no way to dismiss it. Both halves have since happened as separate
@@ -365,6 +374,37 @@ PP/+−/GP present; `/skater/realtime` has hits and blockedShots;
 ## Decisions log
 
 Newest first. Each entry says what was decided, why, and what it supersedes.
+
+### D-048 — 2026-12-22 — Trade notes are optional, short, and never carry our analysis
+
+**Why.** The note on a trade offer reaches the other manager word for word. Of the 24 notes filed
+from 10-01 to 12-16 (decisions table), seven cited our model or numbers ("by the model", "on our
+models", "by our numbers", "VOLS +2.05"), two pitched projected stat lines, and the trades agent's
+opened with "Hi —"/"Hey —", listed what the partner's roster lacks, and closed with "Happy to
+tweak". One greeted a manager by first name. Both the chat assistant (plans with agent `gm`) and
+the trades agent wrote them, through the same `proposeTrade` tool. The trades prompt asked for
+"why the trade helps his team", which produced the sales pitch.
+
+**Decided:**
+- The note is optional and defaults to none. When one helps, it is one short casual question about
+  the actual deal ("Batherson for Eichel?"): no greeting or sign-off, no names, no roster critique,
+  no stats, never our model, values or strategy. The analysis goes in the plan's reason, for Ben.
+  Said in the `proposeTrade`/`proposeTradeResponse` tool descriptions, `trades.system` 1.9.0
+  (`<trade_note>`) and `assistant.system` 1.8.0.
+- Code refuses (P2) a note that names a value measure (VOLS, VOFA, VORP, CWA, ROS), the model or
+  its numbers, our valuation or strategy terms, a projection, pace or stat line, or runs over 200
+  characters (`libs/tools/src/tradeNote.ts`). The refusal is a fixable attempt (`rejectAttempt`);
+  dropping the note always passes. A blank note is no note. Style rules stay in the prompt and the
+  evals, so a good trade is never lost to one.
+- A trade with no note sends `note=` empty, exactly as Ben's own recorded send did (`trade.test.ts`).
+- The confirm step shows the note ("… in Yahoo? The note they'll read: "…"" or "…, with no
+  note?"), so Ben approves the text that goes out. Approval rules are unchanged.
+
+**Tests:** `libs/tools/src/tradeNote.test.ts` replays the real notes; `propose.test.ts` (trade
+notes); `libs/yahoo/src/web/{trade,adapter}.test.ts` (no note); recorded cases in
+`tools/eval/scenarios/{assistant,trades}/trade-notes-2026-12.yaml`.
+
+**Supersedes:** `trades.system` 1.8.0's "say why the trade helps his team" note guidance.
 
 ### D-047 — 2026-12-15 — Ben can dismiss a move that was sent and never confirmed
 

@@ -122,6 +122,15 @@ describe('YahooWebWriter.proposeTrade', () => {
     for (const secret of [CRUMB, T, Y]) expect(logged).not.toContain(secret);
   });
 
+  it('sends a trade with no note as the observed empty note field (D-048), through a fake site', async () => {
+    const y = fakeYahoo();
+    const noNote = { partnerTeamKey: REQUEST.partnerTeamKey, give: REQUEST.give, get: REQUEST.get };
+    const res = await writer(y.fetchImpl).proposeTrade(noNote);
+    expect(res.status).toBe('submitted');
+    expect(y.calls).toHaveLength(2);
+    expect(y.calls[1]?.init.body).toBe(OBSERVED_SEND);
+  });
+
   it('never sends when Yahoo’s review is not our trade', async () => {
     const y = fakeYahoo();
     const res = await writer(y.fetchImpl).proposeTrade({ ...REQUEST, get: ['477.p.1234'] });

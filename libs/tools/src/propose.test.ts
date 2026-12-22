@@ -169,6 +169,75 @@ describe('propose tools and the pipeline', () => {
   });
 });
 
+describe('trade notes (D-048): optional, and never our model', () => {
+  const ask = () =>
+    mockPermissions({
+      dryRun: false,
+      plans: {
+        tradePropose: { mode: 'ask', limits: {} },
+        tradeRespond: { mode: 'ask', limits: {} },
+      },
+    });
+  const trade = { partnerTeamName: 'Mock Team 2', give: [OURS], get: [THEIRS], reason: REASON };
+  const respond = { transactionKey: '477.l.48535.pt.1', action: 'reject' as const, reason: REASON };
+
+  it('proposeTrade with no note or a blank one files a payload without a note, queued for Ben', async () => {
+    for (const note of [undefined, '   ']) {
+      const { ctx, store, adapter } = testRun({ agent: 'trades', permissions: ask() });
+      const input = note === undefined ? trade : { ...trade, note };
+      const r = await proposeTrade.execute(input, ctx);
+      if (!r.ok) throw new Error(r.error);
+      expect(r.data.status).toBe('pending');
+      const p = store.decisions.get(r.data.planId ?? '')?.plan.payload;
+      expect(p?.kind).toBe('tradePropose');
+      expect(p).not.toHaveProperty('note');
+      expect(adapter.executed).toHaveLength(0);
+    }
+  });
+
+  it('proposeTrade keeps a short natural note, trimmed', async () => {
+    const { ctx, store } = testRun({ agent: 'trades', permissions: ask() });
+    const r = await proposeTrade.execute({ ...trade, note: ' Batherson for Eichel? ' }, ctx);
+    if (!r.ok) throw new Error(r.error);
+    expect(store.decisions.get(r.data.planId ?? '')?.plan.payload).toMatchObject({
+      note: 'Batherson for Eichel?',
+    });
+  });
+
+  it('proposeTrade refuses a note citing the model, records the attempt, and files a retry without it', async () => {
+    const { ctx, store, adapter } = testRun({ agent: 'trades', permissions: ask() });
+    const bad = await proposeTrade.execute(
+      { ...trade, note: 'Batherson for Eichel, 1-for-1. Small gain for both sides by the model.' },
+      ctx,
+    );
+    expect(bad).toMatchObject({ ok: false, retryable: true });
+    expect(!bad.ok && bad.error).toContain('"by the model"');
+    expect(store.decisions.listByStatus('pending', 'proposed', 'invalid', 'dry_run')).toHaveLength(0);
+    expect(store.attempts.byAgent('2000-01-01T00:00:00Z')).toEqual([
+      { agent: 'trades', attempts: 1, terminal: 0 },
+    ]);
+    const retry = await proposeTrade.execute(trade, ctx);
+    if (!retry.ok) throw new Error(retry.error);
+    expect(retry.data.status).toBe('pending');
+    expect(adapter.executed).toHaveLength(0);
+  });
+
+  it('the chat assistant (agent gm) goes through the same check on proposeTrade', async () => {
+    const { ctx } = testRun({ agent: 'gm', permissions: ask() });
+    const r = await proposeTrade.execute({ ...trade, note: 'Both sides gain on our models.' }, ctx);
+    expect(!r.ok && r.error).toContain('"on our models"');
+  });
+
+  it('proposeTradeResponse drops a blank note and refuses a VOLS one', async () => {
+    const { ctx, store } = testRun({ agent: 'trades', permissions: ask() });
+    const bad = await proposeTradeResponse.execute({ ...respond, note: 'His VOLS is too low.' }, ctx);
+    expect(!bad.ok && bad.error).toContain('"VOLS"');
+    const ok = await proposeTradeResponse.execute({ ...respond, note: ' ' }, ctx);
+    if (!ok.ok) throw new Error(ok.error);
+    expect(store.decisions.get(ok.data.planId ?? '')?.plan.payload).not.toHaveProperty('note');
+  });
+});
+
 describe('control tools', () => {
   it('askBen persists the question and tells the model to end its turn', async () => {
     const { ctx, store } = testRun();
