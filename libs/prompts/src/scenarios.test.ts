@@ -7,7 +7,7 @@ import { getPrompt, loadPrompts, PROMPTS_DIR } from './loader.js';
 
 /**
  * Recorded scenario cases, ahead of the eval runner (M9, spec §20): the chat-reasoning cases
- * (D-041) and the trade-note cases (D-048b). Until it scores them, this keeps each file well
+ * (D-041) and the trade-note cases (D-048). Until it scores them, this keeps each file well
  * formed and tied to the prompt it tests.
  */
 const scenario = (rel: string) =>
@@ -71,7 +71,7 @@ const Rubric = z.array(z.string().min(10));
 
 const Response = z.object({ shouldCommunicate: Rubric.min(1), shouldNotClaim: Rubric }).strict();
 
-/** Judged on the note of every trade proposal the run files (D-048b). */
+/** Judged on the note of every trade proposal the run files (D-048). */
 const Note = z
   .object({
     tool: z.enum(['proposeTrade', 'proposeTradeResponse']),
@@ -144,7 +144,7 @@ for (const spec of FILES) {
   });
 }
 
-describe('trade-note scenarios (D-048b)', () => {
+describe('trade-note scenarios (D-048)', () => {
   const notes = FILES.filter((f) => f.path.includes('trade-notes'));
 
   it('use only the note failure classes and record what was sent', () => {

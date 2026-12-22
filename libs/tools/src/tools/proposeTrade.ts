@@ -9,7 +9,7 @@ import { assessTrade, describeEvaluation, tradeSides } from './trades.js';
  * Trade propose tools. The partner's key comes from resolving his team *name* (P8), the expected
  * gain from evaluateTrade's own maths, and a response's players from the pending trade itself.
  * The model supplies intent and an optional note; code supplies every value the gate reads, and
- * refuses a note that would give away our model, numbers or strategy (D-048b, `tradeNote.ts`).
+ * refuses a note that would give away our model, numbers or strategy (D-048, `tradeNote.ts`).
  */
 
 const Reason = z
@@ -20,7 +20,7 @@ const Reason = z
   );
 
 const NOTE_RULES =
-  "Usually leave it out: the offer speaks for itself. If you add one, make it one short casual question about this deal, manager to manager (e.g. 'Batherson for Eichel?' or 'Would you do two centres for Caufield?'): no greeting or sign-off, no manager names, no critique of his roster, no stats or sales pitch, and never our model, numbers, values or strategy. Code refuses notes that mention them.";
+  "Usually leave it out: the offer speaks for itself. If you add one, make it one short casual question about this deal, manager to manager (e.g. 'Batherson for Eichel?' or 'Would you do two centres for Caufield?'): no greeting or sign-off, no manager names, no critique of his roster, no stats or sales pitch, and never our model, numbers, values or strategy. Use only the players in the swap and simple trade wording. If refused, retry without a note.";
 
 const Note = z
   .string()
@@ -43,7 +43,8 @@ export const proposeTrade = defineTool({
   execute: async (input, ctx): Promise<ToolResult<ProposalResult>> => {
     const a = assessTrade(ctx.view, input.partnerTeamName, input.give, input.get);
     if (!a.ok) return rejectAttempt(ctx, 'tradePropose', [a.error]);
-    const note = checkTradeNote(input.note);
+    const names = [...input.give, ...input.get].map((key) => ctx.view.player(key)?.name ?? '');
+    const note = checkTradeNote(input.note, names);
     if (!note.ok) return rejectAttempt(ctx, 'tradePropose', note.problems);
     const res = await submitProposal(ctx, 'proposeTrade', input.reason, {
       kind: 'tradePropose',
@@ -81,13 +82,15 @@ export const proposeTradeResponse = defineTool({
         `${input.transactionKey} is not a pending trade offered to us (offered: ${keys}). Call getPendingTrades.`,
       ]);
     }
-    const note = checkTradeNote(input.note);
+    const sides = tradeSides(view, t);
+    const names = [...sides.give, ...sides.get].map((key) => view.player(key)?.name ?? '');
+    const note = checkTradeNote(input.note, names);
     if (!note.ok) return rejectAttempt(ctx, 'tradeRespond', note.problems);
     return submitProposal(ctx, 'proposeTradeResponse', input.reason, {
       kind: 'tradeRespond',
       transactionKey: t.transactionKey,
       action: input.action,
-      ...tradeSides(view, t),
+      ...sides,
       ...(note.note === undefined ? {} : { note: note.note }),
     });
   },

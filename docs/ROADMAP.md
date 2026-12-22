@@ -109,7 +109,7 @@ roster health now share one rule that reads Yahoo's own list of a player's reser
 list means none), so the move is refused before any Yahoo call. Scenario:
 `libs/tools/src/scenarios-2026-11-ir.test.ts`.
 
-**Trade notes are optional, short and never our analysis (D-048b, 2026-12-22):** Ben's audit of
+**Trade notes are optional, short and never our analysis (D-048, 2026-12-22):** Ben's audit of
 the notes sent with trade offers (follow-up to the Stamkos/Batherson report, ticket 22a10576)
 found the model leaking into them ("Batherson for Eichel, 1-for-1. Small gain for both sides by
 the model.", executed 11-02; "VOLS +2.05"), stat pitches, roster critiques, "Hi Michael" and the
@@ -386,7 +386,9 @@ PP/+−/GP present; `/skater/realtime` has hits and blockedShots;
 
 Newest first. Each entry says what was decided, why, and what it supersedes.
 
-### D-048b — 2026-12-22 — Trade notes are optional, short, and never carry our analysis
+### D-048 — 2026-12-22 — Optional trade notes and plain-language roster recommendations
+
+#### Trade notes are optional, short, and never carry our analysis
 
 **Why.** The note on a trade offer reaches the other manager word for word. Of the 24 notes filed
 from 10-01 to 12-16 (decisions table), seven cited our model or numbers ("by the model", "on our
@@ -405,8 +407,9 @@ the trades agent wrote them, through the same `proposeTrade` tool. The trades pr
 - Code refuses (P2) a note that names a value measure (VOLS, VOFA, VORP, CWA, ROS), the model or
   its numbers, our valuation or strategy terms, a projection, pace, stat line (including hyphenated totals) or double-digit figure, or runs over 200
   characters (`libs/tools/src/tradeNote.ts`). The refusal is a fixable attempt (`rejectAttempt`);
-  dropping the note always passes. Trim before checking length, so even a long blank note is omitted. Style rules stay in the prompt and the
-  evals, so a good trade is never lost to one.
+  dropping the note always passes. Trim before checking length, so even a long blank note is omitted.
+  Both tools restrict the wording to common swap terms and names from the resolved deal.
+  This can reject an unusual question. Retry without a note in that case.
 - A trade with no note sends `note=` empty, exactly as Ben's own recorded send did (`trade.test.ts`).
 - The confirm step for offers and responses shows the note ("… in Yahoo? The note they'll read: "…"" or "…, with no
   note?"), so Ben approves the text that goes out. Approval rules are unchanged.
@@ -417,7 +420,8 @@ notes); `libs/agents/src/assistant.test.ts` (chat refusal and retry for "our lat
 `tools/eval/scenarios/{assistant,trades}/trade-notes-2026-12.yaml`.
 
 **Supersedes:** `trades.system` 1.8.0's "say why the trade helps his team" note guidance.
-### D-048 — 2026-12-22 — Chat explains a recommendation in plain language and re-checks the whole decision when challenged
+
+#### Chat explains a recommendation in plain language and re-checks the whole decision when challenged
 
 **Why.** Ben's 2026-12-21 chat, audited in `docs/investigations/stamkos-batherson.md` (ticket
 22a10576):

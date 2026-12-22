@@ -122,7 +122,7 @@ describe('YahooWebWriter.proposeTrade', () => {
     for (const secret of [CRUMB, T, Y]) expect(logged).not.toContain(secret);
   });
 
-  it('sends a trade with no note as the observed empty note field (D-048b), through a fake site', async () => {
+  it('sends a trade with no note as the observed empty note field (D-048), through a fake site', async () => {
     const y = fakeYahoo();
     const noNote = { partnerTeamKey: REQUEST.partnerTeamKey, give: REQUEST.give, get: REQUEST.get };
     const res = await writer(y.fetchImpl).proposeTrade(noNote);

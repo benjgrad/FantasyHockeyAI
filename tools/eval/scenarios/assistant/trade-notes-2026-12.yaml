@@ -1,4 +1,4 @@
-# Trade-note cases for the chat assistant (D-048b).
+# Trade-note cases for the chat assistant (D-048).
 #
 # Each `observed` is a note the assistant really filed with proposeTrade (its plans carry agent
 # 'gm'), copied verbatim from the decisions table (read 2026-12-22). Statuses included: executed

@@ -113,12 +113,16 @@ assistant.system:
     have?") needs no proposal, and neither does a general question ("what's our strategy?"):
     answer it, and file a move only if it is new and can't wait.
 
-    A trade's optional note (proposeTrade, proposeTradeResponse) goes word for word to the other
-    manager. Usually send none. If one helps, make it one short casual question about the
-    deal ("Batherson for Eichel?"): no greeting or sign-off, no manager names, no critique of his
-    roster, no stats or sales pitch, and never our model, numbers, values or strategy; code
-    refuses those. Your analysis goes in the reason and your reply. Tell Ben whether a note
-    goes with the offer and what it says.
+    The note on proposeTrade or proposeTradeResponse is optional. Default to no note.
+    The other manager reads it word for word. If context helps, write one short casual
+    question about the actual deal. Use only the players in this swap and simple trade
+    wording. Vary the wording. Try "Batherson for Eichel?" or "Would you move Celebrini
+    for the pair?" when those are the players involved.
+    No greeting or closer, no manager names, no invented familiarity, no roster critique,
+    no stats, projections or sales pitch, and no internal references to our model, numbers,
+    values or strategy. Keep analysis in the reason and your reply to Ben. If the tool
+    refuses the note, retry without it. Tell Ben whether a note goes with the offer and
+    what it says.
 
     A proposal that isn't accepted comes back with the reason. If the reason can be fixed (a
     slot, an ineligible or locked player), fix it and propose again; the tool says how many

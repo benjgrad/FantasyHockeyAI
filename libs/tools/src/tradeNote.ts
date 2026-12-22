@@ -1,7 +1,7 @@
 /**
- * The note on a trade proposal goes word for word to another manager (D-048b). It is optional,
- * and when present it is a short casual line about the deal. Style (greetings, closers, roster
- * critiques) is the prompt's job; this check refuses what must never leave the building: our
+ * The note on a trade proposal goes word for word to another manager (D-048). It is optional,
+ * and when present it is a short casual line about the deal. The prompts guide tone. Code limits wording to
+ * the swap itself so a new paraphrase cannot easily disclose our
  * model, its numbers and values, the strategy, and stat sales pitches. A refused note is always
  * fixable by leaving it out.
  */
@@ -58,6 +58,31 @@ export const STAT_PITCHES: readonly NoteRule[] = [
   },
 ];
 
+// Keep explanations out even when none of the diagnostic patterns above match.
+// Names come from the resolved players on the two sides, never from the model.
+const swapWords = new Set(
+  `
+  a an the for in on of to with and or plus here this that these those it them him both
+  you your my me us we would could can do does is are be take give get send move deal
+  swap trade exchange straight up pair package return work works sound good fair open
+  interested interest any how about what think consider willing want like instead
+  one two three four 1 2 3 4 player players centre centres center centers winger wingers
+  wing wings forward forwards defenseman defensemen defenceman defencemen d blue line
+  goalie goalies goaltender goaltenders c lw rw g
+`
+    .trim()
+    .split(/\s+/),
+);
+
+function words(text: string): string[] {
+  return (
+    text
+      .normalize('NFC')
+      .toLowerCase()
+      .match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+  );
+}
+
 const FIX =
   "Leave the note out, or send one short casual question about the deal (e.g. 'Batherson for Eichel?'). " +
   'Never mention our model, numbers, values or strategy. Dropping the note always passes.';
@@ -68,7 +93,10 @@ export type TradeNoteCheck = { ok: true; note?: string } | { ok: false; problems
  * Check a note before it is filed. Undefined, empty or blank means no note (`{ ok: true }` with
  * no `note`); otherwise the trimmed note, or every problem found and how to fix it.
  */
-export function checkTradeNote(raw: string | undefined): TradeNoteCheck {
+export function checkTradeNote(
+  raw: string | undefined,
+  playerNames: readonly string[] = [],
+): TradeNoteCheck {
   const note = (raw ?? '').trim();
   if (note === '') return { ok: true };
   const problems: string[] = [];
@@ -80,6 +108,11 @@ export function checkTradeNote(raw: string | undefined): TradeNoteCheck {
   for (const rule of [...INTERNAL_REFERENCES, ...STAT_PITCHES]) {
     const m = rule.pattern.exec(note);
     if (m !== null) problems.push(`The note mentions "${m[0]}" (${rule.why}).`);
+  }
+  const names = new Set(playerNames.flatMap(words));
+  const other = words(note).find((word) => !swapWords.has(word) && !names.has(word));
+  if (other && problems.length === 0) {
+    problems.push(`Keep to the players and swap terms. Remove "${other}" or omit the note.`);
   }
   if (problems.length === 0) return { ok: true, note };
   return { ok: false, problems: [`Trade note refused: ${problems.join(' ')} ${FIX}`] };

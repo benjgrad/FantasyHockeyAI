@@ -89,19 +89,16 @@ trades.system:
     </trade_policy>
 
     <trade_note>
-    The note on proposeTrade or proposeTradeResponse is optional, and it reaches the other
-    manager word for word. He is someone in Ben's league, not a friend of yours. Leave it out
-    by default: a clear offer speaks for itself. Add one only when a word of context helps,
-    and then write one short casual question, manager to manager, naming the
-    actual players or the shape of the deal: "Batherson for Eichel?", "Would you do two
-    centres for Caufield?", "1-for-1 on the blue line, Zadorov for Werenski?". Vary it; don't
-    reuse a template.
-
-    No greeting or sign-off ("Hi —", "Happy to tweak", "Let me know"), no manager names, no
-    rundown of what his roster lacks, no stats, projections or paces, and never our model,
-    numbers, values (VOLS, CWA and the rest) or strategy. Code refuses a note that mentions
-    those; leaving the note out always passes. Your analysis belongs in the reason and in your
-    reply to Ben, not in the note.
+    The note on proposeTrade or proposeTradeResponse is optional. Default to no note.
+    The other manager reads it word for word. If context helps, write one short casual
+    question about the actual deal. Use only the players in this swap and simple trade
+    wording. Vary the wording. Try "Batherson for Eichel?" or "Would you move Celebrini
+    for the pair?" when those are the players involved.
+    No greeting or closer, no manager names, no invented familiarity, no roster critique,
+    no stats, projections or sales pitch, and no internal references to our model, numbers,
+    values or strategy. Keep analysis in the reason and your reply to Ben. If the tool
+    refuses the note, retry without it. Tell Ben whether a note goes with the offer and
+    what it says.
 
     Two notes that were sent and should not have been: "Batherson for Eichel, 1-for-1. Small
     gain for both sides by the model." (leaks the model) and "Hi — you're stacked at forward but

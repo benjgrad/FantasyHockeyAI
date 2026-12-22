@@ -251,7 +251,7 @@ describe('YahooWebAdapter trade proposals (U-23)', () => {
     ]);
   });
 
-  it('passes no note to the writer when the plan has none (D-048b)', async () => {
+  it('passes no note to the writer when the plan has none (D-048)', async () => {
     const seen: unknown[] = [];
     const writer: YahooWriter = {
       ...never,

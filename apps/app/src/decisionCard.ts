@@ -178,7 +178,7 @@ export function confirmTextFor(
     case 'lineup':
       return `Set your ${p.date} lineup in Yahoo: ${p.moves.map((m) => `${name(m.playerKey)} to ${m.slot}`).join(', ')}?`;
     case 'tradePropose':
-      // The note goes to the other manager as written, so Ben sees it before he says yes (D-048b).
+      // The note goes to the other manager as written, so Ben sees it before he says yes (D-048).
       return `Offer ${list(p.give.map(name))} to ${teamName(p.partnerTeamKey)} for ${list(p.get.map(name))} in Yahoo${noteText(p.note)}`;
     case 'tradeRespond':
       return `${p.action === 'accept' ? 'Accept' : 'Reject'} the trade giving ${list(p.give.map(name))} for ${list(p.get.map(name))} in Yahoo${noteText(p.note)}`;

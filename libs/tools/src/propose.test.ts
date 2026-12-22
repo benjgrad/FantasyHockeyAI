@@ -147,7 +147,13 @@ describe('propose tools and the pipeline', () => {
       permissions: mockPermissions({ plans: { tradePropose: { mode: 'ask', limits: {} } } }),
     });
     const r = await proposeTrade.execute(
-      { partnerTeamName: 'mock team 2', give: [OURS], get: [THEIRS], note: 'hi', reason: REASON },
+      {
+        partnerTeamName: 'mock team 2',
+        give: [OURS],
+        get: [THEIRS],
+        note: 'Straight swap?',
+        reason: REASON,
+      },
       ctx,
     );
     if (!r.ok) throw new Error(r.error);
@@ -177,7 +183,7 @@ describe('propose tools and the pipeline', () => {
   });
 });
 
-describe('trade notes (D-048b): optional, and never our model', () => {
+describe('trade notes (D-048): optional, and never our model', () => {
   const ask = () =>
     mockPermissions({
       dryRun: false,
@@ -204,6 +210,10 @@ describe('trade notes (D-048b): optional, and never our model', () => {
   });
 
   it.each([
+    'I’m stacking goalies for the playoffs. Interested?',
+    'He’ll score twice a week. Interested?',
+    'Would you move him so I can dominate the postseason?',
+    'Want a guy who puts up a hat trick every night?',
     'Would you take him? Our latest numbers say we win.',
     "He's a lock for 30 G and 60 A",
     'He’ll be a 40-goal scorer next season',
@@ -236,10 +246,11 @@ describe('trade notes (D-048b): optional, and never our model', () => {
 
   it('proposeTrade keeps a short natural note, trimmed', async () => {
     const { ctx, store } = testRun({ agent: 'trades', permissions: ask() });
-    const r = await proposeTrade.execute({ ...trade, note: ' Batherson for Eichel? ' }, ctx);
+    const question = `${ctx.view.player(OURS)?.name} for ${ctx.view.player(THEIRS)?.name}?`;
+    const r = await proposeTrade.execute({ ...trade, note: ` ${question} ` }, ctx);
     if (!r.ok) throw new Error(r.error);
     expect(store.decisions.get(r.data.planId ?? '')?.plan.payload).toMatchObject({
-      note: 'Batherson for Eichel?',
+      note: question,
     });
   });
 
