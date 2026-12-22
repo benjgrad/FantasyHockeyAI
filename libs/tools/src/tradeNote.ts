@@ -24,8 +24,9 @@ export const INTERNAL_REFERENCES: readonly NoteRule[] = [
       /\b(?:by|on|per|from|according to)\s+(?:our|the|my)\s+(?:models?|numbers|projections?|maths?|analysis|metrics)\b/i,
   },
   {
-    why: 'our model',
-    pattern: /\bmodels?\b|\b(?:our|my|the)\s+(?:numbers|maths?|analysis|metrics|valuations?)\b/i,
+    why: 'internal analysis',
+    pattern:
+      /\b(?:models?|numbers?|maths?|analysis|analytics|metrics?|valuations?|ratings?|rankings?)\b/i,
   },
   { why: 'our valuation', pattern: /\b(?:in|surplus|trade)\s+value\b/i },
   { why: 'our trade evaluation', pattern: /\bevaluateTrade\b|\bcategories won\b|\bP\(win/i },

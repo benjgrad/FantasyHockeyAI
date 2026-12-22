@@ -203,33 +203,35 @@ describe('trade notes (D-048): optional, and never our model', () => {
     }
   });
 
-  it.each(["He's a lock for 30 G and 60 A", "We're punting saves this season.", 'x'.repeat(501)])(
-    'records a fixable refusal and accepts a retry without a note (case %#)',
-    async (note) => {
-      const { ctx, store, adapter } = testRun({ agent: 'trades', permissions: ask() });
-      const offer = proposeTrade.input.parse({ ...trade, note });
-      const response = proposeTradeResponse.input.parse({ ...respond, note });
-      for (const result of [
-        await proposeTrade.execute(offer, ctx),
-        await proposeTradeResponse.execute(response, ctx),
-      ]) {
-        expect(result).toMatchObject({ ok: false, retryable: true });
-        expect(!result.ok && result.error).toContain('Leave the note out');
-      }
-      expect(store.attempts.byAgent('2000-01-01T00:00:00Z')).toEqual([
-        { agent: 'trades', attempts: 2, terminal: 0 },
-      ]);
-      expect(await proposeTrade.execute(trade, ctx)).toMatchObject({
-        ok: true,
-        data: { status: 'pending' },
-      });
-      expect(await proposeTradeResponse.execute(respond, ctx)).toMatchObject({
-        ok: true,
-        data: { status: 'pending' },
-      });
-      expect(adapter.executed).toHaveLength(0);
-    },
-  );
+  it.each([
+    'Would you take him? Our latest numbers say we win.',
+    "He's a lock for 30 G and 60 A",
+    "We're punting saves this season.",
+    'x'.repeat(501),
+  ])('records a fixable refusal and accepts a retry without a note (case %#)', async (note) => {
+    const { ctx, store, adapter } = testRun({ agent: 'trades', permissions: ask() });
+    const offer = proposeTrade.input.parse({ ...trade, note });
+    const response = proposeTradeResponse.input.parse({ ...respond, note });
+    for (const result of [
+      await proposeTrade.execute(offer, ctx),
+      await proposeTradeResponse.execute(response, ctx),
+    ]) {
+      expect(result).toMatchObject({ ok: false, retryable: true });
+      expect(!result.ok && result.error).toContain('Leave the note out');
+    }
+    expect(store.attempts.byAgent('2000-01-01T00:00:00Z')).toEqual([
+      { agent: 'trades', attempts: 2, terminal: 0 },
+    ]);
+    expect(await proposeTrade.execute(trade, ctx)).toMatchObject({
+      ok: true,
+      data: { status: 'pending' },
+    });
+    expect(await proposeTradeResponse.execute(respond, ctx)).toMatchObject({
+      ok: true,
+      data: { status: 'pending' },
+    });
+    expect(adapter.executed).toHaveLength(0);
+  });
 
   it('proposeTrade keeps a short natural note, trimmed', async () => {
     const { ctx, store } = testRun({ agent: 'trades', permissions: ask() });

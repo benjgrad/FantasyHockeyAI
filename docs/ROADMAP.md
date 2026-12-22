@@ -401,7 +401,8 @@ the trades agent wrote them, through the same `proposeTrade` tool. The trades pr
   note?"), so Ben approves the text that goes out. Approval rules are unchanged.
 
 **Tests:** `libs/tools/src/tradeNote.test.ts` replays the real notes; `propose.test.ts` (trade
-notes); `libs/yahoo/src/web/{trade,adapter}.test.ts` (no note); recorded cases in
+notes); `libs/agents/src/assistant.test.ts` (chat refusal and retry for "our latest numbers");
+`libs/yahoo/src/web/{trade,adapter}.test.ts` (no note); recorded cases in
 `tools/eval/scenarios/{assistant,trades}/trade-notes-2026-12.yaml`.
 
 **Supersedes:** `trades.system` 1.8.0's "say why the trade helps his team" note guidance.
