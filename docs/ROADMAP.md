@@ -394,10 +394,10 @@ the trades agent wrote them, through the same `proposeTrade` tool. The trades pr
 - Code refuses (P2) a note that names a value measure (VOLS, VOFA, VORP, CWA, ROS), the model or
   its numbers, our valuation or strategy terms, a projection, pace or stat line, or runs over 200
   characters (`libs/tools/src/tradeNote.ts`). The refusal is a fixable attempt (`rejectAttempt`);
-  dropping the note always passes. A blank note is no note. Style rules stay in the prompt and the
+  dropping the note always passes. Trim before checking length, so even a long blank note is omitted. Style rules stay in the prompt and the
   evals, so a good trade is never lost to one.
 - A trade with no note sends `note=` empty, exactly as Ben's own recorded send did (`trade.test.ts`).
-- The confirm step shows the note ("… in Yahoo? The note they'll read: "…"" or "…, with no
+- The confirm step for offers and responses shows the note ("… in Yahoo? The note they'll read: "…"" or "…, with no
   note?"), so Ben approves the text that goes out. Approval rules are unchanged.
 
 **Tests:** `libs/tools/src/tradeNote.test.ts` replays the real notes; `propose.test.ts` (trade

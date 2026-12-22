@@ -23,10 +23,16 @@ export const INTERNAL_REFERENCES: readonly NoteRule[] = [
     pattern:
       /\b(?:by|on|per|from|according to)\s+(?:our|the|my)\s+(?:models?|numbers|projections?|maths?|analysis|metrics)\b/i,
   },
-  { why: 'our model', pattern: /\bmodels?\b|\b(?:our|my|the)\s+(?:numbers|maths?|analysis|metrics|valuations?)\b/i },
+  {
+    why: 'our model',
+    pattern: /\bmodels?\b|\b(?:our|my|the)\s+(?:numbers|maths?|analysis|metrics|valuations?)\b/i,
+  },
   { why: 'our valuation', pattern: /\b(?:in|surplus|trade)\s+value\b/i },
   { why: 'our trade evaluation', pattern: /\bevaluateTrade\b|\bcategories won\b|\bP\(win/i },
-  { why: 'our strategy', pattern: /\b(?:surplus|saturated|strateg(?:y|ies))\b/i },
+  {
+    why: 'our strategy',
+    pattern: /\b(?:surplus|saturated|punt(?:s|ing|ed)?|tank(?:ing|ed)?|strateg(?:y|ies))\b/i,
+  },
   { why: 'the software behind it', pattern: /\bAI\b|\balgorithms?\b/i },
 ];
 
@@ -36,7 +42,8 @@ export const STAT_PITCHES: readonly NoteRule[] = [
   { why: 'a stat figure', pattern: /\d+\.\d+|(?:^|[\s(])[+-]\d/ },
   {
     why: 'a stat line',
-    pattern: /\b\d{2,}\s*(?:hits?|HIT|PIM|SOG|shots|goals|assists|points|PPP|blocks?|saves|wins)\b/i,
+    pattern:
+      /\b\d+\+?\s*(?:G|A|PTS|W|SV|BLK|hits?|PIM|SOG|shots?|goals?|assists?|points?|PPP|blocks?|saves?|wins?)\b/i,
   },
 ];
 

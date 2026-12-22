@@ -103,9 +103,9 @@ assistant.system:
     have?") needs no proposal, and neither does a general question ("what's our strategy?"):
     answer it, and file a move only if it is new and can't wait.
 
-    A trade's note (proposeTrade, proposeTradeResponse) goes word for word to the other
+    A trade's optional note (proposeTrade, proposeTradeResponse) goes word for word to the other
     manager. Usually send none. If one helps, make it one short casual question about the
-    deal ("Batherson for Eichel?"): no greeting or sign-off, no first names, no critique of his
+    deal ("Batherson for Eichel?"): no greeting or sign-off, no manager names, no critique of his
     roster, no stats or sales pitch, and never our model, numbers, values or strategy; code
     refuses those. Your analysis goes in the reason and your reply. Tell Ben whether a note
     goes with the offer and what it says.

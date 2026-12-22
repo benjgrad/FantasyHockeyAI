@@ -53,6 +53,16 @@ describe('actionsFor', () => {
       give: [MARCHAND],
       get: [TROCHECK],
     });
+    expect(confirmTextFor(answer, String)).toContain('with no note?');
+    const decline = plan({
+      kind: 'tradeRespond',
+      transactionKey: 'tx',
+      action: 'reject',
+      give: [MARCHAND],
+      get: [TROCHECK],
+      note: 'Would you take a winger?',
+    });
+    expect(confirmTextFor(decline, String)).toContain('"Would you take a winger?"');
     expect(acts(answer, 'pending')).toEqual(['openInYahoo', 'done', 'reject']);
   });
 

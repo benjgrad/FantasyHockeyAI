@@ -15,21 +15,23 @@ import { assessTrade, describeEvaluation, tradeSides } from './trades.js';
 const Reason = z
   .string()
   .min(1)
-  .describe('Why, citing the evaluateTrade figures. For Ben only: this is where the analysis goes.');
+  .describe(
+    'Why, citing the evaluateTrade figures. For Ben only: this is where the analysis goes.',
+  );
 
 const NOTE_RULES =
   "Usually leave it out: the offer speaks for itself. If you add one, make it one short casual question about this deal, manager to manager (e.g. 'Batherson for Eichel?' or 'Would you do two centres for Caufield?'): no greeting or sign-off, no manager names, no critique of his roster, no stats or sales pitch, and never our model, numbers, values or strategy. Code refuses notes that mention them.";
 
 const Note = z
   .string()
-  .max(500)
   .optional()
   .describe(`Optional question for the other manager (200 characters max). Usually omit it.`);
 
 export const proposeTrade = defineTool({
   name: 'proposeTrade',
   description:
-    'Propose a trade to another team, named as getLeagueContext lists it. give = our playerKeys, get = theirs. Call evaluateTrade first and propose only a gain for us. The note is optional and goes to the other manager as written. ' + NOTE_RULES,
+    'Propose a trade to another team, named as getLeagueContext lists it. give = our playerKeys, get = theirs. Call evaluateTrade first and propose only a gain for us. The note is optional and goes to the other manager as written. ' +
+    NOTE_RULES,
   input: z.object({
     partnerTeamName: z.string().min(1),
     give: z.array(z.string()).min(1).max(4),
@@ -51,14 +53,17 @@ export const proposeTrade = defineTool({
       ...(note.note === undefined ? {} : { note: note.note }),
       expectedGain: a.value.evaluation.deltaUs,
     });
-    return res.ok ? { ...res, summary: `${res.summary ?? ''}\n${describeEvaluation(a.value)}` } : res;
+    return res.ok
+      ? { ...res, summary: `${res.summary ?? ''}\n${describeEvaluation(a.value)}` }
+      : res;
   },
 });
 
 export const proposeTradeResponse = defineTool({
   name: 'proposeTradeResponse',
   description:
-    'Accept or reject a pending trade offered to us, by its transactionKey from getPendingTrades. Evaluate it with evaluateTrade first; accept only a gain for us. The note is optional and goes to the other manager as written. ' + NOTE_RULES,
+    'Accept or reject a pending trade offered to us, by its transactionKey from getPendingTrades. Evaluate it with evaluateTrade first; accept only a gain for us. The note is optional and goes to the other manager as written. ' +
+    NOTE_RULES,
   input: z.object({
     transactionKey: z.string().min(1),
     action: z.enum(['accept', 'reject']),
