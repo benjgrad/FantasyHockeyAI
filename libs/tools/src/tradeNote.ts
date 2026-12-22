@@ -1,5 +1,5 @@
 /**
- * The note on a trade proposal goes word for word to another manager (D-048). It is optional,
+ * The note on a trade proposal goes word for word to another manager (D-048b). It is optional,
  * and when present it is a short casual line about the deal. Style (greetings, closers, roster
  * critiques) is the prompt's job; this check refuses what must never leave the building: our
  * model, its numbers and values, the strategy, and stat sales pitches. A refused note is always
@@ -39,12 +39,22 @@ export const INTERNAL_REFERENCES: readonly NoteRule[] = [
 
 /** Stat sales pitches: projections, paces and stat lines. "1-for-1" and "2-for-2" stay legal. */
 export const STAT_PITCHES: readonly NoteRule[] = [
-  { why: 'a projection', pattern: /\bprojections?\b|\bprojected\b|\bpace\b/i },
+  {
+    why: 'a projection',
+    pattern: /\b(?:project(?:s|ed|ing|ions?)?|pace|on track|forecast(?:s|ed)?)\b/i,
+  },
   { why: 'a stat figure', pattern: /\d+\.\d+|(?:^|[\s(])[+-]\d/ },
   {
     why: 'a stat line',
     pattern:
-      /\b\d+\+?\s*(?:G|A|PTS|W|SV|BLK|hits?|PIM|SOG|shots?|goals?|assists?|points?|PPP|blocks?|saves?|wins?)\b/i,
+      /\b\d+\+?[\s\p{Pd}]*(?:G|A|PTS?|W|SV|BLK|hits?|PIM|SOG|shots?|goals?|assists?|points?|PPP|blocks?|saves?|wins?|shutouts?|GWG|FOW|GAA)\b/iu,
+  },
+  {
+    // Also catch spelled-out totals and implied units ("put up 80"). A trade side
+    // has at most four players, so two-digit totals cannot describe the swap.
+    why: 'a performance pitch',
+    pattern:
+      /\d{2,}|\b(?:goals|assists|points|hits|shots|blocks|saves|wins|shutouts|scorer|point[ -]per[ -]game)\b/i,
   },
 ];
 

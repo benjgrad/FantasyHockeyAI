@@ -177,7 +177,7 @@ describe('propose tools and the pipeline', () => {
   });
 });
 
-describe('trade notes (D-048): optional, and never our model', () => {
+describe('trade notes (D-048b): optional, and never our model', () => {
   const ask = () =>
     mockPermissions({
       dryRun: false,
@@ -206,6 +206,7 @@ describe('trade notes (D-048): optional, and never our model', () => {
   it.each([
     'Would you take him? Our latest numbers say we win.',
     "He's a lock for 30 G and 60 A",
+    'He’ll be a 40-goal scorer next season',
     "We're punting saves this season.",
     'x'.repeat(501),
   ])('records a fixable refusal and accepts a retry without a note (case %#)', async (note) => {

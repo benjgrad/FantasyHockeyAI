@@ -9,7 +9,7 @@ import { assessTrade, describeEvaluation, tradeSides } from './trades.js';
  * Trade propose tools. The partner's key comes from resolving his team *name* (P8), the expected
  * gain from evaluateTrade's own maths, and a response's players from the pending trade itself.
  * The model supplies intent and an optional note; code supplies every value the gate reads, and
- * refuses a note that would give away our model, numbers or strategy (D-048, `tradeNote.ts`).
+ * refuses a note that would give away our model, numbers or strategy (D-048b, `tradeNote.ts`).
  */
 
 const Reason = z

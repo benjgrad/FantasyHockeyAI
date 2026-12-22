@@ -44,13 +44,15 @@ const signed = (n: number | undefined, d = 2) =>
 function lines(ctx: RunContext, v: PlayerValueNow): string[] {
   const name = ctx.view.player(v.playerKey)?.name ?? v.playerKey;
   const t = valueTrend(ctx.view, ctx.store, v.playerKey);
+  // Display only: the implied baseline VOLS is measured from (seed position label, D-026).
+  const pos = ctx.view.valuation(v.playerKey)?.position;
   const cats = Object.entries(v.cwaByCategory)
     .filter(([, x]) => Math.abs(x) >= 0.01)
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
     .map(([c, x]) => `${c} ${signed(x)}`);
   return [
     `${name} (${v.playerKey}) — rest of season, ${v.gpCurrent} ${ctx.view.player(v.playerKey)?.positionType === 'G' ? 'starts' : 'games'} this season (${Math.round(v.weightCurrent * 100)}% weight)${v.lowConfidence ? ', LOW CONFIDENCE' : ''}:`,
-    `  ROS value ${fmt(v.value)} (preseason ${fmt(v.preseason.value)}); VOLS ${fmt(v.vols)} (preseason VORP ${fmt(v.preseason.vorp)}); Adj. ${fmt(v.adjusted)}`,
+    `  ROS value ${fmt(v.value)} (scoring; preseason ${fmt(v.preseason.value)}); replacement level${pos === undefined ? '' : ` at ${pos}`} ${fmt(v.value - v.vols)}; VOLS ${fmt(v.vols)} = ROS value − replacement level (preseason VORP ${fmt(v.preseason.vorp)}); Adj. ${fmt(v.adjusted)}`,
     `  VOFA ${signed(v.vofa)}${v.vofaAgainst === undefined ? '' : ` over ${v.vofaAgainst.name}, the best free agent at ${v.vofaPosition ?? '?'}`}`,
     `  CWA ${signed(v.cwa, 3)} categories/week for us${v.cwaSwap === undefined ? '' : ` (${ctx.view.isFreeAgent(v.cwaSwap.playerKey) ? `replaced by ${v.cwaSwap.name}` : `making room by releasing ${v.cwaSwap.name}`})`}${cats.length > 0 ? `: ${cats.join(', ')}` : ''}; this week ${signed(v.weekCwa, 3)}`,
     `  luck: ${v.luck === undefined ? 'no game history' : `${v.luck.label} (${v.luck.stat} ${fmt(v.luck.recent, 3)} over the last ${v.luck.games} games vs ${fmt(v.luck.baseline, 3)} before, z ${fmt(v.luck.z, 1)})`}`,
@@ -61,7 +63,7 @@ function lines(ctx: RunContext, v: PlayerValueNow): string[] {
 export const getPlayerValue = defineTool({
   name: 'getPlayerValue',
   description:
-    "The mid-season value family for up to 12 players, each number computed in code on the rest-of-season lens: ROS value, VOLS (value over last starter), Adj. (VOLS less expected time out), VOFA (value over the best free agent at his position, named), CWA (categories a week he adds for us, by category, and who he displaces), Week CWA (this week's matchup), luck (shooting/save % vs his norm), and the trend since preseason, 7 days and yesterday. The glossary in your context defines each.",
+    "The mid-season value family for up to 12 players, each number computed in code on the rest-of-season lens: ROS value (scoring), the replacement level at his position (ROS value − VOLS), VOLS (value over last starter), Adj. (VOLS less expected time out), VOFA (value over the best free agent at his position, named), CWA (categories a week he adds for us, by category, and who he displaces), Week CWA (this week's matchup), luck (shooting/save % vs his norm), and the trend since preseason, 7 days and yesterday. A freshness line says how far the NHL stats go. The glossary in your context defines each.",
   input: z.object({ playerKeys: z.array(z.string()).min(1).max(12) }),
   risk: 'read',
   execute: (input, ctx) => {
@@ -76,6 +78,7 @@ export const getPlayerValue = defineTool({
     const missing = r.value.filter((p) => !now.players.has(p.playerKey)).map((p) => p.name);
     const text = [
       `Lens: ${now.lens}, as of ${now.asOf}.`,
+      asOfLine(ctx.view),
       ...found.flatMap((v) => lines(ctx, v)),
       ...(missing.length > 0 ? [`No projection for: ${missing.join(', ')}.`] : []),
     ].join('\n');

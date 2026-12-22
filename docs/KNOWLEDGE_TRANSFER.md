@@ -423,7 +423,7 @@ to `ctx.planSink`. They return `{ok:true, data:{planId}}`, and **nothing touches
 | `proposeLineup` | propose | `{date, overrides?: {playerKey, bench:boolean, reason}[]}` → solver output ± overrides | planId | lineup |
 | `proposeAddDrop` | propose | `{add, drop, faabBid?, reason}` | planId | waivers |
 | `proposeWaiverClaim` | propose | `{add, drop?, faabBid?, reason}` | planId | waivers |
-| `proposeTrade` | propose | `{partnerTeamName, give[], get[], note?, reason}`; the optional note is checked by `tradeNote.ts` (D-048) | planId | trades |
+| `proposeTrade` | propose | `{partnerTeamName, give[], get[], note?, reason}`; the optional note is checked by `tradeNote.ts` (D-048b) | planId | trades |
 | `proposeTradeResponse` | propose | `{transactionKey, action, note?, reason}` (note checked as above) | planId | trades |
 | `proposeDraftPick` | propose | `{playerKey, reason}` (must be in the current `getDraftBoard` candidates) | planId | draft |
 | `askBen` | read | `{question, options?[]}` | queues a question, returns `{queued:true}`; the agent must then end its turn | all |
@@ -1114,7 +1114,7 @@ its propose tool, or by answering `noop` with a reason.
 | `digest` | 09:00 daily | yesterday's results, today's plan, pending approvals |
 | `retro` | Monday 07:00 | scores last week's decisions (§19.3) |
 
-*Freshness on every read (D-036, D-045):* every tool that shows win probabilities (`getMatchup`, `getLeagueComparison`, `getForecast`, `getStrategyAudit`, plus the league context, roster and search tools) leads with `asOfLine` (Yahoo read time, NHL stats date, a STALE warning when the last read failed) and carries `asOf`/`stale` in its data. `getMatchupHistory`'s standings lead with `standingsLine`: the week they run through and when it was archived, any finished week not in them yet, and STALE when the last archive run failed. The web pages show the shared Freshness indicator; `/api/league/forecast` carries `asOf` and `stale`.
+*Freshness on every read (D-036, D-045):* every tool that shows win probabilities (`getMatchup`, `getLeagueComparison`, `getForecast`, `getStrategyAudit`, plus the league context, roster, search and `getPlayerValue` tools) leads with `asOfLine` (Yahoo read time, NHL stats date, a warning when the NHL stats trail the read's ET date by more than 2 days (D-048), a STALE warning when the last read failed) and carries `asOf`/`stale` in its data. `getMatchupHistory`'s standings lead with `standingsLine`: the week they run through and when it was archived, any finished week not in them yet, and STALE when the last archive run failed. The web pages show the shared Freshness indicator; `/api/league/forecast` carries `asOf` and `stale`.
 
 ---
 
@@ -1128,7 +1128,7 @@ its propose tool, or by answering `noop` with a reason.
   - only Ben's Discord user ID can act, and every button press is re-checked against the plan's status and deadline.
 - **Questions:** `askBen` questions are stored in `questions` and answered with `fha answer <id> <text>` (or in Discord). The
   answer goes into the agent's next run.
-- **Trade notes (D-048):** a trade offer's note goes to the other manager word for word, so the
+- **Trade notes (D-048b):** a trade offer's note goes to the other manager word for word, so the
   web app's confirm step shows it ("… The note they'll read: "…"" or "…, with no note?",
   `confirmTextFor` in `apps/app/src/decisionCard.ts`). The note is optional; `libs/tools/src/tradeNote.ts`
   refuses one that names our model, values, strategy or a stat pitch, or runs over 200 characters.
@@ -1394,7 +1394,7 @@ cases:
 - The loader recurses into subdirectories, so `--agent lineup` picks up `scenarios/lineup/**`.
 - Recorded ahead of the runner (checked for shape by `libs/prompts/src/scenarios.test.ts`):
   `assistant/chat-reasoning-2026-11.yaml` (D-041) and `{assistant,trades}/trade-notes-2026-12.yaml`
-  (D-048). A trade-note case's `expect.note` (`tool`, `allowOmitted`, `maxChars`, rubrics) is judged
+  (D-048b). A trade-note case's `expect.note` (`tool`, `allowOmitted`, `maxChars`, rubrics) is judged
   on every note the run files; no note passes when `allowOmitted` is true.
 - A case fails if **any** expectation fails in more than `(1 − consistencyThreshold)` of its runs.
 

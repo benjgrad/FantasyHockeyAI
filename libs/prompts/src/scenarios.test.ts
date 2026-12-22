@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { getPrompt, loadPrompts, PROMPTS_DIR } from './loader.js';
 
 /**
  * Recorded scenario cases, ahead of the eval runner (M9, spec §20): the chat-reasoning cases
- * (D-041) and the trade-note cases (D-048). Until it scores them, this keeps each file well
+ * (D-041) and the trade-note cases (D-048b). Until it scores them, this keeps each file well
  * formed and tied to the prompt it tests.
  */
 const scenario = (rel: string) =>
@@ -41,6 +41,12 @@ const FILES = [
     ],
   },
   {
+    path: 'assistant/chat-reasoning-2026-12.yaml',
+    prompt: 'assistant.system',
+    judges: 'response',
+    failures: ['mixed-measures', 'shifting-answer'],
+  },
+  {
     path: 'assistant/trade-notes-2026-12.yaml',
     prompt: 'assistant.system',
     judges: 'note',
@@ -65,7 +71,7 @@ const Rubric = z.array(z.string().min(10));
 
 const Response = z.object({ shouldCommunicate: Rubric.min(1), shouldNotClaim: Rubric }).strict();
 
-/** Judged on the note of every trade proposal the run files (D-048). */
+/** Judged on the note of every trade proposal the run files (D-048b). */
 const Note = z
   .object({
     tool: z.enum(['proposeTrade', 'proposeTradeResponse']),
@@ -138,7 +144,7 @@ for (const spec of FILES) {
   });
 }
 
-describe('trade-note scenarios (D-048)', () => {
+describe('trade-note scenarios (D-048b)', () => {
   const notes = FILES.filter((f) => f.path.includes('trade-notes'));
 
   it('use only the note failure classes and record what was sent', () => {
@@ -162,5 +168,33 @@ describe('trade-note scenarios (D-048)', () => {
       'Batherson for Eichel, 1-for-1. Small gain for both sides by the model.',
     );
     expect(c?.threshold).toBe(1);
+  });
+});
+
+describe('scenario coverage', () => {
+  it('registers every YAML file and keeps ids unique across files', () => {
+    const paths = readdirSync(scenario(''), { recursive: true }).filter((path) =>
+      path.endsWith('.yaml'),
+    );
+    expect(paths.sort()).toEqual(FILES.map((spec) => spec.path).sort());
+    const ids = paths.flatMap((path) =>
+      ScenarioFile.parse(parse(readFileSync(scenario(path), 'utf-8'))).cases.map((c) => c.id),
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('the assistant prompt carries the rules these cases score (D-048)', () => {
+    const content = getPrompt(loadPrompts(PROMPTS_DIR), 'assistant.system').content;
+    for (const rule of [
+      'the first sentence is\nthe move in hockey terms',
+      'replacement level at his position',
+      'preseason against rest of season',
+      'this week (Week CWA, games left) against the season',
+      'NHL stats date',
+      'outside knowledge',
+      're-check the whole decision',
+    ]) {
+      expect(content, rule).toContain(rule);
+    }
   });
 });

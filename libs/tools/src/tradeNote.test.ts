@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkTradeNote, TRADE_NOTE_MAX_CHARS } from './tradeNote.js';
 
 /**
- * Replay of the trade notes really filed (D-048), read from the decisions table on 2026-12-22.
+ * Replay of the trade notes really filed (D-048b), read from the decisions table on 2026-12-22.
  * `who` is the path that wrote it: `assistant` is the chat (plans carry agent 'gm'), `trades`
  * the scheduled trades agent. Each one that leaked our model or pitched stats must be refused.
  */
@@ -99,7 +99,7 @@ const ACCEPTED = [
   'Any interest in Wilson and Hischier for one of your forwards?',
 ];
 
-describe('checkTradeNote replays the real notes (D-048)', () => {
+describe('checkTradeNote replays the real notes (D-048b)', () => {
   for (const r of REFUSED) {
     it(`refuses the ${r.date} ${r.who} note that says "${r.leaks}"`, () => {
       const res = checkTradeNote(r.note);
@@ -121,6 +121,19 @@ describe('checkTradeNote replays the real notes (D-048)', () => {
     (note) => expect(checkTradeNote(note).ok).toBe(false),
   );
 
+  it.each([
+    'He’ll be a 40-goal scorer next season',
+    'How about a 90‑point winger?',
+    'Expect 30–35 goals.',
+    'Good for 60+ assists',
+    'He should hit forty goals.',
+    'He’ll put up 80 this year.',
+    'A 25–win goalie?',
+    'On track for 30G/60A',
+  ])('refuses a projected stat pitch: %s', (note) => {
+    expect(checkTradeNote(note).ok).toBe(false);
+  });
+
   for (const note of ACCEPTED) {
     it(`accepts "${note}"`, () => {
       expect(checkTradeNote(note)).toEqual({ ok: true, note });
@@ -128,11 +141,15 @@ describe('checkTradeNote replays the real notes (D-048)', () => {
   }
 
   it('treats no note, an empty one and a blank one as no note', () => {
-    for (const raw of [undefined, '', '   ', '\n\t']) expect(checkTradeNote(raw)).toEqual({ ok: true });
+    for (const raw of [undefined, '', '   ', '\n\t'])
+      expect(checkTradeNote(raw)).toEqual({ ok: true });
   });
 
   it('trims what it keeps', () => {
-    expect(checkTradeNote('  Batherson for Eichel?  ')).toEqual({ ok: true, note: 'Batherson for Eichel?' });
+    expect(checkTradeNote('  Batherson for Eichel?  ')).toEqual({
+      ok: true,
+      note: 'Batherson for Eichel?',
+    });
   });
 
   it('refuses a note over the length cap, and accepts one at it', () => {

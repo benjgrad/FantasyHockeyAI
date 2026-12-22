@@ -1,4 +1,4 @@
-# Trade-note cases for the scheduled trades agent (D-048).
+# Trade-note cases for the scheduled trades agent (D-048b).
 #
 # Each `observed` is a note the trades agent really filed, copied verbatim from the decisions
 # table (read 2026-12-22). Statuses included: executed (sent to the other manager through
