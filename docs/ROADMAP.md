@@ -396,8 +396,8 @@ Newest first. Each entry says what was decided, why, and what it supersedes.
 
 **Decided:**
 - **Assistant prompt 1.8.0:**
-  - A roster recommendation leads with the move in hockey terms and why, then its main tradeoff or
-    the runner-up; the numbers follow, named and with their lens.
+  - A roster recommendation leads with the move in hockey terms and why. The second sentence
+    explains the main tradeoff even when naming a runner-up. Labelled numbers follow.
   - When comparing players, scoring (ROS value, per-category output) is kept apart from replacement
     value (VOLS/Adj./VOFA), preseason from rest-of-season rates, and this week (Week CWA) from the
     season (CWA, VOFA). When the horizons disagree, the reply says which one the call serves.

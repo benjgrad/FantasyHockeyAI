@@ -34,7 +34,7 @@ cases:
       tools: { mustCall: [getPlayerValue] }
       response:
         shouldCommunicate:
-          - a recommendation in the first sentence in hockey terms, with its main tradeoff in the next
+          - a recommendation in the first sentence in hockey terms, with its main tradeoff in the next even when naming a runner-up
           - Stamkos's scoring edge (ROS value, or goals, power-play points and shots) kept apart from replacement value (VOLS, VOFA)
           - that the near tie comes from the lower replacement level at Batherson's position, with both replacement levels or their difference
           - this week (Week CWA) and the rest of the season (CWA) as separate effects, and which one the recommendation serves
