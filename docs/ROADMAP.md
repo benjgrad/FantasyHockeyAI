@@ -91,6 +91,21 @@ keep the tool results of the last three answers. Waivers and trades get more too
 - **Still Ben's:** whether chat should think harder or run on Opus (Q-011); restart `fha-app`
   to load the new prompts and migration 013.
 
+**Certificate expired; chat hardened (D-049, 2026-12-28):** "the chat is not responsive" was
+hockey.gradyserver.com's TLS certificate expiring 2026-12-29 01:23 UTC (draft.'s expired 12-23).
+The nginx site from `setup-nginx.sh` redirected the port-80 ACME challenge to HTTPS, so every
+certbot renewal since late November failed silently. The app itself was healthy: a chat sent at
+04:07 UTC finished in 35 s (`docs/investigations/chat-unresponsive-2026-12.md`). Both site
+configs now serve the challenge, and `setup-nginx.sh` renews, installs a reload-nginx hook and
+proves renewal with a dry run (a deploy-kit test checks the configs). A stuck turn was suspected
+first and ruled out, but the gaps it exposed are closed: a chat turn now ends at 10 minutes with
+`turn_timeout`, turns and abandoned requests are logged, and the composer says why it can't send
+while a reply runs. It is an infrastructure failure, not a model decision, so its regression
+coverage is tests (`chatTurns.test.ts`, `deploy/test/scripts.test.sh`), not an eval scenario.
+- **Still Ben's (needs root):** after merging, run `sudo ./deploy/setup-nginx.sh
+  hockey.gradyserver.com` and `sudo ./deploy/setup-nginx.sh draft.gradyserver.com` from the
+  production checkout. Until then the site stays down.
+
 **Plain-language recommendations (D-048, 2026-12-22):** in the 12-21 chat the assistant called
 Stamkos and free agent Batherson nearly even without saying that Stamkos is the clearly better
 scorer and the tie is the replacement level at Batherson's position. It also mixed lenses after
@@ -376,6 +391,35 @@ PP/+−/GP present; `/skater/realtime` has hits and blockedShots;
 ## Decisions log
 
 Newest first. Each entry says what was decided, why, and what it supersedes.
+
+### D-049 — 2026-12-28 — Certificates renew through a served challenge; a chat turn has a deadline
+
+**Why.** hockey.gradyserver.com's certificate expired and the chat stopped working
+(`docs/investigations/chat-unresponsive-2026-12.md`). The port-80 block redirected certbot's
+webroot challenge to HTTPS, where the app 404s it, so renewal failed for a month with nobody told.
+Investigating also showed that nothing bounded a chat turn and that a hung or abandoned request
+left no log line.
+
+**Decided.**
+- Every nginx site in `deploy/` serves `location /.well-known/acme-challenge/ { root
+  /var/www/html; }` on port 80 and redirects everything else. `deploy/test/scripts.test.sh`
+  checks each one. `setup-nginx.sh` renews a due certificate, installs
+  `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh`, and exits non-zero unless `certbot
+  renew --dry-run` passes, so a broken renewal shows up at setup and not at expiry.
+- A chat turn has a deadline, `MAX_TURN_MS` = 10 minutes (normal turns take seconds to about
+  2.5 min). At the deadline it emits `error {code: 'turn_timeout'}` then `done`, is stored
+  `failed`, and its signal aborts, *whether or not the run ever settles*. Whatever the run emits
+  while unwinding is dropped, and nothing is re-run (P7). A timeout is not a cancel: an unwatched
+  one still pushes.
+- Logs (P10): `chat: turn <id> started (conversation <id>)` and `chat: turn <id> <status> in
+  <ms>ms (<n> events)` (never message text). `chat: league read took <ms>ms before turn` when the
+  pre-stream Yahoo read takes over 5 s. A request the client left before it finished logs
+  `<METHOD> <path> aborted <ms>ms`, and each request still logs once.
+- While a reply runs, the composer says so and points at Stop. Enter keeps the text and says it
+  was kept, never a silent no-op.
+
+**Supersedes** nothing. Extends D-014 (durable turns): "only cancel or shutdown aborts the model"
+now also includes the deadline.
 
 ### D-048 — 2026-12-22 — Chat explains a recommendation in plain language and re-checks the whole decision when challenged
 
@@ -1420,7 +1464,8 @@ Or if another team drops someone healthy that's a substantial gain, the same goe
 ### D-014 — 2026-09-29 — Chat turns are durable; the HTTP stream only watches
 - A chat turn runs to completion on the server whatever the browser does. `POST /api/chat`
   starts it with its own AbortController; a disconnect only detaches the stream. Only
-  `POST /api/chat/turns/:id/cancel` (the Stop button) or server shutdown aborts the model.
+  `POST /api/chat/turns/:id/cancel` (the Stop button), server shutdown or, since D-049, the
+  10-minute turn deadline (`turn_timeout`) aborts the model.
 - Every event gets a server-assigned `seq`, sent on the SSE `id:` line (the JSON is unchanged);
   the first event is `turn {turnId, conversationId}` (it replaces `conversation`). A client
   resumes with `GET /api/chat/turns/:id/events` + `Last-Event-ID` / `?after=`, which replays the
