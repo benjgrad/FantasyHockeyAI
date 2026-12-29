@@ -54,6 +54,18 @@ function harness(over: Partial<FollowOptions> & Pick<FollowOptions, 'open'>) {
 }
 
 describe('TurnFollower', () => {
+  it('a reattached turn knows its id before any event (Stop cancels it on the server), and a timeout ends it (D-049)', async () => {
+    const timeout = `id: 3\ndata: ${JSON.stringify({ type: 'error', code: 'turn_timeout', message: 'This reply took too long and was stopped.' })}\n\n`;
+    const h = harness({
+      turnId: 'T',
+      open: () => Promise.resolve(body([TURN, text(2, 'Hel'), timeout, done(4)])),
+    });
+    expect(h.f.turnId).toBe('T');
+    expect(await h.f.run()).toBe('done');
+    expect(h.events.map((e) => e.type)).toEqual(['turn', 'text', 'error', 'done']);
+    expect(h.events[2]).toMatchObject({ code: 'turn_timeout' });
+  });
+
   it('after a drop, resumes from the last seq with backoff and de-duplicates the overlap', async () => {
     let calls = 0;
     const h = harness({
