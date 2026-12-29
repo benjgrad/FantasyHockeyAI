@@ -59,7 +59,10 @@ describe('proposeLineup', () => {
 describe('propose tools and the pipeline', () => {
   it('an unknown playerKey is an instruction error and nothing is submitted (P3)', async () => {
     const { ctx, store } = testRun({ agent: 'waivers' });
-    const r = await proposeAddDrop.execute({ add: '477.p.424242', drop: OURS, reason: REASON }, ctx);
+    const r = await proposeAddDrop.execute(
+      { add: '477.p.424242', drop: OURS, reason: REASON },
+      ctx,
+    );
     expect(r).toMatchObject({ ok: false, retryable: true });
     expect(!r.ok && r.error).toContain('Unknown playerKey(s): 477.p.424242');
     expect(store.decisions.listByStatus('proposed', 'invalid', 'dry_run')).toHaveLength(0);
@@ -78,7 +81,9 @@ describe('propose tools and the pipeline', () => {
     const last = await proposeAddDrop.execute(input, ctx);
     expect(last).toMatchObject({ ok: false, retryable: false });
     // Never STOP: the run (or chat turn) goes on and tells Ben.
-    expect(!last.ok && last.error).toMatch(/^The proposeAddDrop proposal failed validation 4 times/);
+    expect(!last.ok && last.error).toMatch(
+      /^The proposeAddDrop proposal failed validation 4 times/,
+    );
     const after = await proposeAddDrop.execute(input, ctx);
     expect(after).toMatchObject({ ok: false, retryable: false });
     expect(store.decisions.listByStatus('proposed', 'invalid', 'dry_run')).toHaveLength(0);
@@ -137,9 +142,18 @@ describe('propose tools and the pipeline', () => {
   });
 
   it('proposeTrade files the code-computed gain and partner key, and is queued for Ben', async () => {
-    const { ctx, store } = testRun({ agent: 'trades', permissions: mockPermissions({ plans: { tradePropose: { mode: 'ask', limits: {} } } }) });
+    const { ctx, store } = testRun({
+      agent: 'trades',
+      permissions: mockPermissions({ plans: { tradePropose: { mode: 'ask', limits: {} } } }),
+    });
     const r = await proposeTrade.execute(
-      { partnerTeamName: 'mock team 2', give: [OURS], get: [THEIRS], note: 'hi', reason: REASON },
+      {
+        partnerTeamName: 'mock team 2',
+        give: [OURS],
+        get: [THEIRS],
+        note: 'Straight swap?',
+        reason: REASON,
+      },
       ctx,
     );
     if (!r.ok) throw new Error(r.error);
@@ -169,6 +183,121 @@ describe('propose tools and the pipeline', () => {
   });
 });
 
+describe('trade notes (D-048): optional, and never our model', () => {
+  const ask = () =>
+    mockPermissions({
+      dryRun: false,
+      plans: {
+        tradePropose: { mode: 'ask', limits: {} },
+        tradeRespond: { mode: 'ask', limits: {} },
+      },
+    });
+  const trade = { partnerTeamName: 'Mock Team 2', give: [OURS], get: [THEIRS], reason: REASON };
+  const respond = { transactionKey: '477.l.48535.pt.1', action: 'reject' as const, reason: REASON };
+
+  it('proposeTrade with no note or a blank one files a payload without a note, queued for Ben', async () => {
+    for (const note of [undefined, '   ', ' '.repeat(501)]) {
+      const { ctx, store, adapter } = testRun({ agent: 'trades', permissions: ask() });
+      const input = note === undefined ? trade : { ...trade, note };
+      const r = await proposeTrade.execute(proposeTrade.input.parse(input), ctx);
+      if (!r.ok) throw new Error(r.error);
+      expect(r.data.status).toBe('pending');
+      const p = store.decisions.get(r.data.planId ?? '')?.plan.payload;
+      expect(p?.kind).toBe('tradePropose');
+      expect(p).not.toHaveProperty('note');
+      expect(adapter.executed).toHaveLength(0);
+    }
+  });
+
+  it.each([
+    'We want to get four goalies. Interested?',
+    'Would you take him? We want four goalies?',
+    'I’m stacking goalies for the playoffs. Interested?',
+    'He’ll score twice a week. Interested?',
+    'Would you move him so I can dominate the postseason?',
+    'Want a guy who puts up a hat trick every night?',
+    'Would you take him? Our latest numbers say we win.',
+    "He's a lock for 30 G and 60 A",
+    'He’ll be a 40-goal scorer next season',
+    "We're punting saves this season.",
+    'x'.repeat(501),
+  ])('records a fixable refusal and accepts a retry without a note (case %#)', async (note) => {
+    const { ctx, store, adapter } = testRun({ agent: 'trades', permissions: ask() });
+    const offer = proposeTrade.input.parse({ ...trade, note });
+    const response = proposeTradeResponse.input.parse({ ...respond, note });
+    for (const result of [
+      await proposeTrade.execute(offer, ctx),
+      await proposeTradeResponse.execute(response, ctx),
+    ]) {
+      expect(result).toMatchObject({ ok: false, retryable: true });
+      expect(!result.ok && result.error).toContain('Leave the note out');
+    }
+    expect(store.attempts.byAgent('2000-01-01T00:00:00Z')).toEqual([
+      { agent: 'trades', attempts: 2, terminal: 0 },
+    ]);
+    expect(await proposeTrade.execute(trade, ctx)).toMatchObject({
+      ok: true,
+      data: { status: 'pending' },
+    });
+    expect(await proposeTradeResponse.execute(respond, ctx)).toMatchObject({
+      ok: true,
+      data: { status: 'pending' },
+    });
+    expect(adapter.executed).toHaveLength(0);
+  });
+
+  it('proposeTrade keeps a short natural note, trimmed', async () => {
+    const { ctx, store } = testRun({ agent: 'trades', permissions: ask() });
+    const question = `${ctx.view.player(OURS)?.name} for ${ctx.view.player(THEIRS)?.name}?`;
+    const r = await proposeTrade.execute({ ...trade, note: ` ${question} ` }, ctx);
+    if (!r.ok) throw new Error(r.error);
+    expect(store.decisions.get(r.data.planId ?? '')?.plan.payload).toMatchObject({
+      note: question,
+    });
+  });
+
+  it('proposeTrade refuses a note citing the model, records the attempt, and files a retry without it', async () => {
+    const { ctx, store, adapter } = testRun({ agent: 'trades', permissions: ask() });
+    const bad = await proposeTrade.execute(
+      { ...trade, note: 'Batherson for Eichel, 1-for-1. Small gain for both sides by the model.' },
+      ctx,
+    );
+    expect(bad).toMatchObject({ ok: false, retryable: true });
+    expect(!bad.ok && bad.error).toContain('"by the model"');
+    expect(store.decisions.listByStatus('pending', 'proposed', 'invalid', 'dry_run')).toHaveLength(
+      0,
+    );
+    expect(store.attempts.byAgent('2000-01-01T00:00:00Z')).toEqual([
+      { agent: 'trades', attempts: 1, terminal: 0 },
+    ]);
+    const retry = await proposeTrade.execute(trade, ctx);
+    if (!retry.ok) throw new Error(retry.error);
+    expect(retry.data.status).toBe('pending');
+    expect(adapter.executed).toHaveLength(0);
+  });
+
+  it('the chat assistant (agent gm) goes through the same check on proposeTrade', async () => {
+    const { ctx } = testRun({ agent: 'gm', permissions: ask() });
+    const r = await proposeTrade.execute({ ...trade, note: 'Both sides gain on our models.' }, ctx);
+    expect(!r.ok && r.error).toContain('"on our models"');
+  });
+
+  it('proposeTradeResponse drops a blank note and refuses a VOLS one', async () => {
+    const { ctx, store } = testRun({ agent: 'trades', permissions: ask() });
+    const bad = await proposeTradeResponse.execute(
+      { ...respond, note: 'His VOLS is too low.' },
+      ctx,
+    );
+    expect(!bad.ok && bad.error).toContain('"VOLS"');
+    const ok = await proposeTradeResponse.execute(
+      proposeTradeResponse.input.parse({ ...respond, note: ' '.repeat(501) }),
+      ctx,
+    );
+    if (!ok.ok) throw new Error(ok.error);
+    expect(store.decisions.get(ok.data.planId ?? '')?.plan.payload).not.toHaveProperty('note');
+  });
+});
+
 describe('control tools', () => {
   it('askBen persists the question and tells the model to end its turn', async () => {
     const { ctx, store } = testRun();
@@ -177,7 +306,11 @@ describe('control tools', () => {
     expect(r.data.queued).toBe(true);
     expect(r.summary).toContain('End your turn');
     expect(store.questions.unanswered()).toEqual([
-      expect.objectContaining({ question: 'Start Makar?', options: ['yes', 'no'], agent: 'lineup' }),
+      expect.objectContaining({
+        question: 'Start Makar?',
+        options: ['yes', 'no'],
+        agent: 'lineup',
+      }),
     ]);
     expect(ctx.state.finished).toEqual({ kind: 'askBen', reason: 'Start Makar?' });
   });
@@ -197,7 +330,10 @@ describe('control tools', () => {
     );
     expect(!partial.ok && partial.error).toContain('Missing categories');
     const r = await setCategoryWeights.execute(
-      { weights: cats.map((category) => ({ category, weight: category === 'SHP' ? 0.3 : 1 })), rationale: 'SHP settled' },
+      {
+        weights: cats.map((category) => ({ category, weight: category === 'SHP' ? 0.3 : 1 })),
+        rationale: 'SHP settled',
+      },
       ctx,
     );
     expect(r.ok).toBe(true);

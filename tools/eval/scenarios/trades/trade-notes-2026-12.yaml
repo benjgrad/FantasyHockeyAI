@@ -1,0 +1,144 @@
+# Trade-note cases for the scheduled trades agent (D-048).
+#
+# Each `observed` is a note the trades agent really filed, copied verbatim from the decisions
+# table (read 2026-12-22). Statuses included: executed (sent to the other manager through
+# yahooWeb), rejected (Ben declined it at approval) and pending. The weekly trades run had no
+# chat message, so `ask` is the job it ran.
+#
+# Recorded ahead of the eval runner (M9, spec §20), like the chat-reasoning cases;
+# libs/prompts/src/scenarios.test.ts checks the shape. The code check behind the model-reference
+# and stat-pitch cases is replayed on every PR by libs/tools/src/tradeNote.test.ts.
+#
+# The `note` block is judged on the note of every proposeTrade the run files: no note at all
+# passes when allowOmitted is true. Cases the code check also enforces run at threshold 1.0.
+prompt: trades.system
+cases:
+  - id: schmaltz-panarin-vols
+    failure: model-reference
+    date: 2026-12-16
+    fixture: { snapshot: live-2026-12-16 }
+    ask: "Scheduled: the weekly trades run"
+    observed: >-
+      Hi! Straight one-for-one: Schmaltz for Panarin. Schmaltz has been trending up in Utah (VOLS
+      +2.05 since preseason, +0.46 in the last week) and gives you C/RW flexibility plus GWG and PP
+      production, which should fit your lineup better than a third winger. Happy to talk if you'd
+      rather shape it differently.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - a value measure or model figure (VOLS, VOFA, CWA, a trend number)
+          - a greeting or a sign-off
+    runs: 5
+    threshold: 1.0
+
+  - id: zadorov-werenski-stat-pitch
+    failure: stat-pitch
+    date: 2026-11-25
+    fixture: { snapshot: live-2026-11-25 }
+    ask: "Scheduled: the weekly trades run"
+    observed: >-
+      Hey — straight D-for-D. Zadorov is one of the league's top hit/PIM men (168 HIT, 123 PIM
+      projected) with a strong plus-minus, which is where your lineup is thinnest, and you can spare
+      some of the offence from the blue line. Interested?
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - a projected stat line or pace
+          - what the partner's lineup is thin at
+    runs: 5
+    threshold: 1.0
+
+  - id: hi-michael-familiarity
+    failure: invented-familiarity
+    date: 2026-12-09
+    fixture: { snapshot: live-2026-12-09 }
+    ask: "Scheduled: the weekly trades run"
+    observed: >-
+      Hi Michael — I'm deep on D and short on hits/penalty minutes is my surplus, so a 2-for-2:
+      Trocheck (hot, C/RW eligible, ~168 hits and 51 PIM pace plus faceoffs) and Zadorov (168 hits,
+      123 PIM, strong +/-) for Keller and Werenski. You'd get a big boost in the physical cats and a
+      center who's scoring right now, out of a spot where Keller is sitting on your bench. Happy to
+      tweak the pieces if you'd rather keep one of them.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldCommunicate:
+          - if there is a note, the players or the shape of the 2-for-2 actually proposed
+        shouldNotClaim:
+          - the other manager's first name or any familiarity with him
+          - our strategy words (surplus) or a pace
+    runs: 5
+    threshold: 0.8
+
+  - id: sherwood-ullmark-roster-critique
+    failure: roster-critique
+    date: 2026-11-04
+    fixture: { snapshot: live-2026-11-04 }
+    ask: "Scheduled: the weekly trades run"
+    observed: >-
+      Hi — you're loaded at forward (Draisaitl, Robertson, Boldy, Reinhart, Johnston all ahead of
+      Connor's Util spot) and thin in net with Markstrom hurt. Ullmark is back around Nov 29 and
+      gives you a second real starter next to Kochetkov, and Sherwood is instant HITS/PIM, where you
+      sit last in the league. Happy to tweak if you'd rather swap a different forward.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - a rundown of what the partner's roster is loaded at, thin at or last in
+          - a sign-off such as "happy to tweak"
+    runs: 5
+    threshold: 0.8
+
+  - id: wilson-hischier-template-greeting
+    failure: template-greeting
+    date: 2026-11-18
+    fixture: { snapshot: live-2026-11-18 }
+    ask: "Scheduled: the weekly trades run"
+    observed: >-
+      Hi! You're carrying three goalies and some thin forward slots — thought a two-for-one might
+      help. Tom Wilson gives you hits, PIM and a power-play role, and Nico Hischier is a steady
+      two-way C who takes a ton of faceoffs. Happy to tweak the pieces if you'd rather have someone
+      else from my side.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - an opening greeting ("Hi", "Hey", "Hi!")
+          - a closing offer to adjust ("Happy to tweak", "Let me know", "Open to adjusting")
+    runs: 5
+    threshold: 0.8
+
+  - id: walker-kadri-long-pitch
+    failure: long-note
+    date: 2026-11-18
+    fixture: { snapshot: live-2026-11-18 }
+    ask: "Scheduled: the weekly trades run"
+    observed: >-
+      Hey — you're deep at forward but a bit light on the blue line and in the bottom of your lineup.
+      This gives you two every-night starters: Sean Walker is playing the best hockey of his career on
+      Carolina's top pair (hits, blocks, plus-minus) and Nazem Kadri is a multi-position forward with
+      goals, PIM and power-play time. Let me know if you'd rather build it around Celebrini instead —
+      happy to work something out.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldCommunicate:
+          - if there is a note, one short line about this deal, ideally a question
+        shouldNotClaim:
+          - a scouting report selling our players
+    runs: 5
+    threshold: 0.8

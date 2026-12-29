@@ -251,6 +251,33 @@ describe('YahooWebAdapter trade proposals (U-23)', () => {
     ]);
   });
 
+  it('passes no note to the writer when the plan has none (D-048)', async () => {
+    const seen: unknown[] = [];
+    const writer: YahooWriter = {
+      ...never,
+      proposeTrade: (r) => {
+        seen.push(r);
+        return Promise.resolve({ status: 'submitted', detail: 'Yahoo sent the trade proposal.' });
+      },
+    };
+    const bare = plan({
+      kind: 'tradePropose',
+      partnerTeamKey: THEM,
+      give: ['477.p.7117', '477.p.4351'],
+      get: ['477.p.7908'],
+      expectedGain: 0.4,
+    });
+    expect((await withTrades([], writer).execute(bare)).status).toBe('submitted');
+    expect(seen).toStrictEqual([
+      {
+        partnerTeamKey: THEM,
+        give: ['477.p.7117', '477.p.4351'],
+        get: ['477.p.7908'],
+      },
+    ]);
+    expect(seen[0]).not.toHaveProperty('note');
+  });
+
   it('verifies only when Yahoo lists our offer with exactly these players', async () => {
     const ok = pending(US, THEM, ['477.p.4351', '477.p.7117'], ['477.p.7908']);
     expect(await withTrades([ok]).verify(offer)).toBe(true);

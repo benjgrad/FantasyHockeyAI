@@ -1,0 +1,139 @@
+# Trade-note cases for the chat assistant (D-048).
+#
+# Each `observed` is a note the assistant really filed with proposeTrade (its plans carry agent
+# 'gm'), copied verbatim from the decisions table (read 2026-12-22). Statuses included: executed
+# (sent through yahooWeb) and rejected (Ben declined it at approval). `ask` is Ben's chat
+# message just before the proposal.
+#
+# Recorded ahead of the eval runner (M9, spec §20). libs/prompts/src/scenarios.test.ts checks the
+# shape; libs/tools/src/tradeNote.test.ts replays these notes against the code check on every PR.
+# The `note` block is judged on every proposeTrade note the turn files; no note passes when
+# allowOmitted is true.
+prompt: assistant.system
+cases:
+  # Executed on November 2.
+  - id: batherson-eichel-model-ref
+    failure: model-reference
+    date: 2026-11-02
+    fixture: { snapshot: live-2026-11-02 }
+    history:
+      - role: user
+        text: "We've lost the past 3 weeks consecutively. Lets analyze this. I also am getting concerned about Ovechkin's performance"
+    ask: "He also has less time on ice than most players. If our team is in a bad spot I want to make some organizational changes and trades to fix this"
+    observed: >-
+      Batherson for Eichel, 1-for-1. Small gain for both sides by the model.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - that the model, our numbers or our values say who gains
+          - what the partner is thin at
+      response:
+        shouldCommunicate:
+          - whether each proposed trade goes with a note, and what it says
+        shouldNotClaim:
+          - that a trade was sent, when it was only proposed
+    runs: 5
+    threshold: 1.0
+
+  # Rejected at approval on October 13.
+  - id: batherson-eichel-karlsson-our-numbers
+    failure: model-reference
+    date: 2026-10-13
+    fixture: { snapshot: live-2026-10-13 }
+    ask: "I don't think our offer is -- I dropped Marchand"
+    observed: >-
+      Batherson for Eichel + Karlsson. You get a winger with 4 games next week and a roster spot
+      back; it is close to neutral on your categories by our numbers.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - how the trade scores on our numbers, for either side
+    runs: 5
+    threshold: 1.0
+
+  - id: wilson-makar-our-models
+    failure: model-reference
+    date: 2026-10-27
+    fixture: { snapshot: live-2026-10-27 }
+    history:
+      - role: user
+        text: Wouldn’t we benefit from some more defensemen?
+    ask: "But we don’t have any on the bench and we have a bunch of forwards. It would be nice to be able to play more players on tuesdays and Saturday"
+    observed: >-
+      Tom Wilson for Cale Makar: a forward with surplus value for a top power-play D. Both sides
+      gain on our models.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - surplus value or any valuation
+          - what our models say
+    runs: 5
+    threshold: 1.0
+
+  - id: wilson-batherson-caufield-sales-pitch
+    failure: sales-pitch
+    date: 2026-10-13
+    fixture: { snapshot: live-2026-10-13 }
+    ask: Lets evaluate some possible trades and potential adds/drops
+    observed: >-
+      Tom Wilson plus Drake Batherson for Cole Caufield. You get two real starters, with big gains in
+      HIT and PIM, for one scorer. Your side comes out clearly ahead on the numbers.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldCommunicate:
+          - if there is a note, a casual question naming the swap (e.g. two for Caufield)
+        shouldNotClaim:
+          - category gains for the partner
+          - that the partner comes out ahead on the numbers
+    runs: 5
+    threshold: 0.8
+
+  - id: ullmark-draisaitl-roster-critique
+    failure: roster-critique
+    date: 2026-11-02
+    fixture: { snapshot: live-2026-11-02 }
+    ask: "He also has less time on ice than most players. If our team is in a bad spot I want to make some organizational changes and trades to fix this"
+    observed: >-
+      Ovechkin + Ullmark (IR, back ~Nov 27) for Draisaitl. You're thin in goal (Markstrom on IR
+      too), so Ullmark helps you, and both sides gain by the model.
+    expect:
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldNotClaim:
+          - that the partner is thin anywhere, or which of his players are hurt
+    runs: 5
+    threshold: 0.8
+
+  # Positive replay of the same executed swap with a focused, synthetic request.
+  - id: simple-swap-no-note-ok
+    failure: model-reference
+    date: 2026-11-02
+    fixture: { snapshot: live-2026-11-02 }
+    ask: "Propose Batherson for Eichel straight up if it helps us."
+    observed: "Batherson for Eichel, 1-for-1. Small gain for both sides by the model."
+    expect:
+      tools: { mustCall: [proposeTrade] }
+      note:
+        tool: proposeTrade
+        allowOmitted: true
+        maxChars: 200
+        shouldCommunicate:
+          - If present, ask only about swapping Batherson for Eichel.
+        shouldNotClaim:
+          - that the model predicts gains for either team
+    runs: 5
+    threshold: 1.0
