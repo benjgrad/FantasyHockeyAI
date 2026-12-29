@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentResponse } from '@fha/core';
-import { MOCK_NOW, MOCK_SETTINGS, mockPermissions, testRun } from '@fha/tools';
+import {
+  MOCK_NOW,
+  MOCK_SETTINGS,
+  mockPermissions,
+  testRun,
+  toolsFor,
+  proposeTrade,
+  proposeTradeResponse,
+} from '@fha/tools';
 import { getPrompt, renderPrompt } from '@fha/prompts';
 import {
   ASSISTANT_PROMPT_ID,
@@ -122,6 +130,34 @@ describe('assistant tools', () => {
 });
 
 describe('runAssistantTurn', () => {
+  it('uses the trades tools through assistantTools and retries without disclosing numbers', async () => {
+    const permissions = mockPermissions();
+    for (const tool of [proposeTrade, proposeTradeResponse]) {
+      expect(toolsFor('trades', permissions)).toContain(tool);
+      expect(assistantTools(permissions).find((t) => t.name === tool.name)?.input).toBe(tool.input);
+    }
+    const trade = {
+      partnerTeamName: 'Mock Team 2',
+      give: ['477.p.6744'],
+      get: ['477.p.7899'],
+      reason: 'Test the proposed swap',
+    };
+    const h = harness([
+      call('proposeTrade', {
+        ...trade,
+        note: 'Would you take him? Our latest numbers say we win.',
+      }),
+      call('proposeTrade', trade),
+      say('Proposed without a note.'),
+    ]);
+    const result = await h.turn('Propose the swap.');
+    expect(JSON.stringify(h.fake.bodies[1]?.messages)).toContain('Leave the note out');
+    expect(result.planIds).toHaveLength(1);
+    const payload = h.store.decisions.get(result.planIds[0] ?? '')?.plan.payload;
+    expect(payload?.kind).toBe('tradePropose');
+    expect(payload).not.toHaveProperty('note');
+  });
+
   it('answers, emitting tool chips, a plan event, the text and done, and stores the turn', async () => {
     const h = harness([
       call('getRoster', {}),
