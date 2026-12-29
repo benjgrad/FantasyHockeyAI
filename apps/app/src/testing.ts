@@ -306,7 +306,12 @@ export interface Harness {
 }
 
 export async function startHarness(
-  opts: { chat?: boolean; vapid?: boolean; freshness?: Partial<FreshnessConfig> } = {},
+  opts: {
+    chat?: boolean;
+    vapid?: boolean;
+    freshness?: Partial<FreshnessConfig>;
+    chatMaxTurnMs?: number;
+  } = {},
 ): Promise<Harness> {
   const snap = LeagueSnapshot.parse(JSON.parse(readFileSync(FIXTURE, 'utf-8')));
   const dir = mkdtempSync(join(tmpdir(), 'fha-app-'));
@@ -381,7 +386,11 @@ export async function startHarness(
       now: () => clock.now,
       log: (line) => logs.push(line),
     },
-    { heartbeatMs: 20, chatGraceMs: 30 },
+    {
+      heartbeatMs: 20,
+      chatGraceMs: 30,
+      ...(opts.chatMaxTurnMs === undefined ? {} : { chatMaxTurnMs: opts.chatMaxTurnMs }),
+    },
   );
   server.on('request', app.handler);
   return {
