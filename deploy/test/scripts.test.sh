@@ -44,6 +44,21 @@ for f in "${ci[@]}" "$KIT"/test/*.sh; do
     lacks "$(cat "$f")" "^[[:space:]]*[^#[:space:]].*${directive}"
 done
 
+# Every nginx site serves certbot's challenge over plain HTTP. A port-80 block that redirects
+# everything to HTTPS breaks webroot renewal: hockey's and draft's certificates expired that way
+# in December 2026 (D-049). The 80 block is the first server block in each file.
+for f in "$KIT"/*.gradyserver.com.conf "$KIT"/app.nginx.conf.example; do
+  port80="$(awk '/listen 80;/{on=1} on{print} on&&/^}/{exit}' "$f")"
+  check "port 80 serves the ACME challenge in ${f#"$REPO"/}" \
+    has "$port80" 'location /\.well-known/acme-challenge/ \{ root /var/www/html; \}'
+  check "port 80 does not redirect the challenge in ${f#"$REPO"/}" \
+    lacks "$port80" '^    return 301'
+done
+check "setup-nginx.sh installs a reload hook for renewals" \
+  grep -qF '/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh' "$KIT/setup-nginx.sh"
+check "setup-nginx.sh proves renewal with a dry run" \
+  grep -qF -- '--dry-run' "$KIT/setup-nginx.sh"
+
 if command -v shellcheck >/dev/null; then
   for f in "${ci[@]}" "$KIT"/test/*.sh; do
     # Not `check`: a failure prints shellcheck's findings, so a CI log says what to fix.
