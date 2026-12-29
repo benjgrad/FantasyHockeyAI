@@ -386,6 +386,10 @@ loop:
   - Each logical request has a **total wait budget of 45 s**.
 - **Timeouts:** 120 s per call, using the SDK timeout plus an `AbortSignal` so the request is actually
   cancelled. **Lesson:** `Promise.race` timeouts leave the request running and don't bound anything.
+- **A chat turn has a deadline (D-049):** 10 minutes (`MAX_TURN_MS` in `apps/app/src/chatTurns.ts`).
+  At the deadline the turn ends with `turn_timeout` and `done` and is stored `failed`, *and* its
+  AbortSignal fires so the model call and tools are cancelled. It races the run only to guarantee
+  the turn ends even if something ignores the signal. Ending the turn never re-runs anything (P7).
 
 ### 7.4 Prompt caching
 Order the `system` blocks from most static to least static:
@@ -1269,6 +1273,10 @@ and `autoGrab.minGain`, expected categories for `minTradeGain`), but re-check th
 - **pino JSON logs,** with `AsyncLocalStorage` supplying `runId`, `requestId`, `job` and `agent` on every line.
 - **One line per LLM call:** model, tokens, iterations, stop reason and cost.
 - **One line per tool call:** name, duration and ok/error.
+- **The app server** (`apps/app`) logs one line per `/api` or `/auth` request: its status, or
+  `aborted` when the client left before it finished, so a hung stream still leaves a trace. It
+  also logs `chat: turn …` lines at each turn's start and end, with duration and status but
+  never message text (D-049).
 - **Canary warnings** (level `warn`, with a stable `canary` field):
   - `unresolved_player_key`, `unknown_tool_called`, `max_tokens_stop`
   - `plan_invalid_twice`, `verify_mismatch`, `yahoo_not_provisioned`, `unmapped_player_used`

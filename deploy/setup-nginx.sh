@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Publish a site from deploy/<host>.conf: the app at hockey.gradyserver.com, or the draft board.
 #
-# Run with sudo. It installs the site config, obtains a certificate, and reloads nginx.
+# Run with sudo. It installs the site config, obtains or renews the certificate, installs a
+# reload-nginx renewal hook, proves renewal works with a dry run, and reloads nginx.
 # Everything is idempotent: re-running it is safe.
 #
 #   sudo ./deploy/setup-nginx.sh hockey.gradyserver.com    # the app (fha-app.service)
@@ -47,6 +48,27 @@ echo "3/4  testing the nginx configuration"
 nginx -t
 
 echo "4/4  reloading nginx"
+systemctl reload nginx
+
+# Renewal must keep working long after this script ran. certbot.timer renews over the port-80
+# challenge path the site serves; nginx only picks up a renewed certificate on a reload, so a
+# deploy hook does that. Then a dry run proves renewal works now, while someone is watching,
+# instead of failing silently until the certificate expires (D-049).
+HOOK=/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
+if [ ! -x "$HOOK" ]; then
+  echo "     installing $HOOK"
+  install -d -m 0755 "$(dirname "$HOOK")"
+  printf '#!/bin/sh\n# Installed by FantasyHockeyAI deploy/setup-nginx.sh: serve renewed certificates.\nsystemctl reload nginx\n' >"$HOOK"
+  chmod 0755 "$HOOK"
+fi
+# A certificate that is due (or already expired) renews now; one that is not stays as it is.
+certbot renew --cert-name "$HOSTNAME_FQDN" --non-interactive
+echo "     checking that renewal works (dry run)"
+certbot renew --cert-name "$HOSTNAME_FQDN" --dry-run --non-interactive || {
+  echo "!!   renewal dry run failed: the certificate will expire. Check the port-80 block serves" >&2
+  echo "     /.well-known/acme-challenge/ from /var/www/html." >&2
+  exit 1
+}
 systemctl reload nginx
 echo
 echo "Done. https://$HOSTNAME_FQDN"

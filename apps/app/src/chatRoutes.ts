@@ -28,6 +28,7 @@ import { recordSummary, turnSummary, type TurnRun } from './chatTurns.js';
  */
 export const HEARTBEAT_MS = 15_000;
 const TITLE_CHARS = 60;
+const SLOW_LEAGUE_READ_MS = 5_000;
 
 /** The assistant's events as contract ChatEvents: a filed plan becomes its decision card. */
 function assistantRun(
@@ -78,7 +79,11 @@ function turnRoutes(s: Services, heartbeatMs: number): Route[] {
         if (body.conversationId !== null && existing === undefined) {
           throw new HttpError(404, 'not_found', 'No such conversation.');
         }
+        const readStarted = Date.now();
         const league = await s.league.get(user.id);
+        // Nothing is streamed until this returns, so a slow Yahoo rebuild looks like a dead chat.
+        const readMs = Date.now() - readStarted;
+        if (readMs > SLOW_LEAGUE_READ_MS) s.log(`chat: league read took ${readMs}ms before turn`);
         // From here to `start` is synchronous, so two sends cannot both pass this check.
         const busy = existing === undefined ? undefined : s.chatTurns.runningIn(existing.id);
         if (busy !== undefined) {

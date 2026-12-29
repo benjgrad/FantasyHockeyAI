@@ -10,6 +10,7 @@ import {
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '../api/endpoints';
 import { useConversationDrawer, useFollowBottom } from '../chat/chatNav';
+import { composerNotice } from '../chat/composer';
 import { ConversationList } from '../chat/ConversationList';
 import { retryText, turnFromMessage, type Turn } from '../chat/thread';
 import { TurnView } from '../chat/TurnView';
@@ -80,12 +81,26 @@ export function Chat() {
   // failed one as history); only once that reply has finished.
   const retry = streaming ? undefined : retryText(turns);
 
+  // Enter pressed while a reply runs: the text stays and the box says why (never a silent no-op).
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    if (!streaming) setHeld(false);
+  }, [streaming]);
+  const notice = composerNotice({ streaming, held });
+
   const send = async (message: string) => {
-    if (!message.trim() || streaming) return;
+    if (!message.trim()) return;
+    if (streaming) {
+      setHeld(true);
+      return;
+    }
     setText('');
     follow.jump();
     // Refused because a reply is still running here: it is reattached; keep the text.
-    if (!(await sendTurn(message))) setText(message);
+    if (!(await sendTurn(message))) {
+      setText(message);
+      setHeld(true);
+    }
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -182,6 +197,11 @@ export function Chat() {
         <form onSubmit={onSubmit} className="border-t border-line p-2">
           {/* The send button sits inside the field, as in every messaging app: the field keeps
               the full width, and nothing beside it shifts when the keyboard opens. */}
+          {notice ? (
+            <p className="mx-auto mb-1.5 max-w-2xl px-3 text-xs text-mut" role="status">
+              {notice}
+            </p>
+          ) : null}
           <div className="relative mx-auto max-w-2xl">
             <textarea
               ref={input}

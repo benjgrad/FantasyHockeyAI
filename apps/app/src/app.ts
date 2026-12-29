@@ -39,6 +39,8 @@ export interface AppOptions {
   heartbeatMs?: number;
   /** How long a finished chat turn waits for a watcher before pushing "Reply ready". */
   chatGraceMs?: number;
+  /** A chat turn's deadline (D-049); production uses `MAX_TURN_MS`. */
+  chatMaxTurnMs?: number;
 }
 
 export function buildServices(deps: AppDeps, opts: AppOptions = {}): Services {
@@ -103,6 +105,7 @@ export function buildServices(deps: AppDeps, opts: AppOptions = {}): Services {
       now,
       log,
       ...(opts.chatGraceMs === undefined ? {} : { graceMs: opts.chatGraceMs }),
+      ...(opts.chatMaxTurnMs === undefined ? {} : { maxTurnMs: opts.chatMaxTurnMs }),
       onUnwatched: (turn) => {
         push.notify(turn.userId, completionNotice(turn)).catch((err: unknown) => {
           log(
@@ -132,11 +135,18 @@ export function createApp(deps: AppDeps, opts: AppOptions = {}): App {
   );
   const handler = (req: IncomingMessage, res: ServerResponse): void => {
     const started = Date.now();
-    res.on('finish', () => {
+    // One line per request: its status when it finishes, or `aborted` when the client went away
+    // first (a stream it left, a request that hung). Without the second, a hung chat left no trace.
+    let logged = false;
+    const logLine = (outcome: string): void => {
       const path = (req.url ?? '/').split('?')[0];
-      if (path?.startsWith('/api/') || path?.startsWith('/auth/')) {
-        services.log(`${req.method ?? '?'} ${path} ${res.statusCode} ${Date.now() - started}ms`);
-      }
+      if (logged || !(path?.startsWith('/api/') || path?.startsWith('/auth/'))) return;
+      logged = true;
+      services.log(`${req.method ?? '?'} ${path} ${outcome} ${Date.now() - started}ms`);
+    };
+    res.on('finish', () => logLine(String(res.statusCode)));
+    res.on('close', () => {
+      if (!res.writableFinished) logLine('aborted');
     });
     void dispatch(services, router, req, res);
   };

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ChatEvent, ChatTurn, ChatTurnList, ConversationDetail } from '@fha/api';
 import { fakeMessage, type FakeTurn } from '@fha/llm';
-import { ChatTurns, INTERRUPTED } from './chatTurns.js';
+import { ChatTurns, INTERRUPTED, MAX_TURN_MS, TIMED_OUT } from './chatTurns.js';
 import { call, connected, startHarness, type Harness } from './testing.js';
 
 let h: Harness;
@@ -233,6 +233,47 @@ describe('durable chat turns', () => {
     expect(chatPushes()).toEqual([]);
   });
 
+  it('a turn past its deadline ends with turn_timeout, and the next message is accepted (D-049)', async () => {
+    h = await startHarness({ chatMaxTurnMs: 100 });
+    const cookie = await connected(h);
+    h.llm.script = [() => new Promise<never>(() => undefined), { text: 'back again' }];
+    const first = await readUntil(await post(cookie, { conversationId: null, text: 'hi' }));
+    const turn = first[0]?.event;
+    if (turn?.type !== 'turn') throw new Error('first event must be turn');
+    expect(first.slice(-2).map((f) => f.event)).toEqual([
+      { type: 'error', ...TIMED_OUT },
+      { type: 'done' },
+    ]);
+    const running = ChatTurnList.parse(
+      await (await call(h, '/api/chat/turns?status=running', { cookie })).json(),
+    );
+    expect(running.turns).toEqual([]);
+
+    const next = await post(cookie, { conversationId: turn.conversationId, text: 'again' });
+    expect(next.status).toBe(200);
+    const second = await readUntil(next);
+    expect(second.at(-1)?.event.type).toBe('done');
+    expect(second.some((f) => f.event.type === 'text')).toBe(true);
+  });
+
+  it('logs each request once: a stream the client left as aborted, a finished one by status', async () => {
+    h = await startHarness();
+    const cookie = await connected(h);
+    const g = gated('slow');
+    h.llm.script = [g.step];
+    const ctl = new AbortController();
+    const res = await post(cookie, { conversationId: null, text: 'hi' }, ctl.signal);
+    await readUntil(res, (f) => f.length > 0);
+    ctl.abort();
+    await until(() => h.logs.some((l) => /^POST \/api\/chat aborted \d+ms$/.test(l)));
+    g.open();
+    await until(() => h.logs.some((l) => / done in \d+ms/.test(l)));
+    await call(h, '/api/chat/turns', { cookie });
+    await until(() => h.logs.some((l) => /^GET \/api\/chat\/turns 200 \d+ms$/.test(l)));
+    expect(h.logs.filter((l) => l.startsWith('POST /api/chat '))).toHaveLength(1);
+    expect(h.logs.filter((l) => l.startsWith('GET /api/chat/turns '))).toHaveLength(1);
+  });
+
   it("another user's turn is a 404 to resume, cancel or list", async () => {
     h = await startHarness();
     const cookie = await connected(h);
@@ -305,20 +346,105 @@ function userOf(): string {
 }
 
 describe('ChatTurns (in memory)', () => {
-  function registry(over: { retainMs?: number; maxFinishedPerUser?: number } = {}) {
+  function registry(
+    over: { retainMs?: number; maxFinishedPerUser?: number; maxTurnMs?: number } = {},
+  ) {
     const unwatched: string[] = [];
+    const logs: string[] = [];
     const turns = new ChatTurns({
       store: h.store,
       now: () => h.clock.now,
-      log: () => undefined,
+      log: (line) => logs.push(line),
       graceMs: 0,
       onUnwatched: (t) => unwatched.push(t.id),
       ...over,
     });
     const user = h.store.users.upsertBySub('u-sub');
     const conv = h.store.conversations.create(user.id, 'c');
-    return { turns, unwatched, userId: user.id, conversationId: conv.id };
+    return { turns, unwatched, logs, userId: user.id, conversationId: conv.id };
   }
+
+  it('the deadline is ten minutes by default', () => {
+    expect(MAX_TURN_MS).toBe(600_000);
+  });
+
+  it('a run that never settles, even when aborted, still ends at its deadline (D-049)', async () => {
+    h = await startHarness();
+    const r = registry({ maxTurnMs: 30 });
+    let signalled = false;
+    const t = r.turns.start({
+      userId: r.userId,
+      conversationId: r.conversationId,
+      run: (_emit, signal) => {
+        signal.addEventListener('abort', () => (signalled = true));
+        return new Promise(() => undefined);
+      },
+    });
+    const ended: string[] = [];
+    r.turns.attach(t, 0, { event: () => undefined, end: () => ended.push('end') });
+    await until(() => t.status !== 'running');
+    expect(t.status).toBe('failed');
+    expect(t.events.map((e) => e.event.type)).toEqual(['turn', 'error', 'done']);
+    expect(t.events[1]?.event).toEqual({ type: 'error', ...TIMED_OUT });
+    expect(signalled).toBe(true);
+    expect(ended).toEqual(['end']);
+    expect(r.turns.list(r.userId, 'running')).toEqual([]);
+    expect(r.turns.runningIn(r.conversationId)).toBeUndefined();
+    expect(h.store.chatTurns.get(t.id, r.userId)).toMatchObject({
+      status: 'failed',
+      errorCode: 'turn_timeout',
+      lastSeq: 3,
+    });
+    expect(r.logs.some((l) => /^chat: turn \S+ timed out after 0s$/.test(l))).toBe(true);
+    // Its end reached a watcher, so no push.
+    await sleep(20);
+    expect(r.unwatched).toEqual([]);
+  });
+
+  it('a run that honours the abort ends the same way, and what it emits unwinding is dropped', async () => {
+    h = await startHarness();
+    const r = registry({ maxTurnMs: 30 });
+    const t = r.turns.start({
+      userId: r.userId,
+      conversationId: r.conversationId,
+      run: (emit, signal) =>
+        new Promise((resolve) => {
+          signal.addEventListener('abort', () => {
+            emit({ type: 'error', code: 'aborted', message: 'The request was cancelled.' });
+            resolve('failed');
+          });
+        }),
+    });
+    await until(() => t.status !== 'running');
+    await sleep(10);
+    expect(t.events.map((e) => e.event.type)).toEqual(['turn', 'error', 'done']);
+    expect(t.events[1]?.event).toMatchObject({ code: 'turn_timeout' });
+    // A timeout is not a cancel: nobody watched its end, so Ben hears about it.
+    await sleep(20);
+    expect(r.unwatched).toEqual([t.id]);
+  });
+
+  it('a turn that finishes in time clears its deadline and logs start and end', async () => {
+    h = await startHarness();
+    const r = registry({ maxTurnMs: 30 });
+    const t = r.turns.start({
+      userId: r.userId,
+      conversationId: r.conversationId,
+      run: (emit) => {
+        emit({ type: 'text', delta: 'secret words' });
+        return Promise.resolve('ok');
+      },
+    });
+    await until(() => t.status !== 'running');
+    await sleep(60);
+    expect(t.status).toBe('done');
+    expect(t.events.map((e) => e.event.type)).toEqual(['turn', 'text', 'done']);
+    expect(r.logs).toEqual([
+      `chat: turn ${t.id} started (conversation ${r.conversationId})`,
+      `chat: turn ${t.id} done in 0ms (3 events)`,
+    ]);
+    expect(r.logs.join('\n')).not.toContain('secret');
+  });
 
   it('shutdown aborts running turns, waits for their end, and pushes nothing', async () => {
     h = await startHarness();

@@ -62,6 +62,22 @@ Merge to `main`. That's all. Watch it under Actions → ci, or `tail -f data/app
 - **A deploy restarts the daemon.** A scheduled run due during the restart is skipped, not
   caught up (D-013). Avoid merging just before 09:00 (the digest) or a lineup lock if it matters.
 
+## TLS certificates
+
+nginx terminates TLS with Let's Encrypt certificates that `certbot.timer` renews over the port-80
+challenge. Each site in `deploy/*.gradyserver.com.conf` must serve
+`/.well-known/acme-challenge/` from `/var/www/html` on port 80 and not redirect it. When it
+redirected, the certificates expired and the whole app looked down (D-049). Install or repair a
+site with `sudo ./deploy/setup-nginx.sh <host>`: it renews a due certificate, installs a
+reload-nginx renewal hook and fails unless a renewal dry run passes. To check expiry:
+`echo | openssl s_client -connect hockey.gradyserver.com:443 -servername hockey.gradyserver.com
+2>/dev/null | openssl x509 -noout -enddate`.
+
+**"The chat isn't responding"**: check the certificate first (above). Then check
+`/api/health`, then `tail data/app.log` for `chat: turn … ` lines and `POST /api/chat … aborted`.
+A turn can't hang the chat for long: it ends itself after 10 minutes (`turn_timeout`), and a
+restart of `fha-app` marks any running turn interrupted.
+
 ## Rollback
 
 A failed CI deploy has already rolled itself back. Otherwise, deploy the previous sha:

@@ -24,6 +24,18 @@ export const UNWATCHED_GRACE_MS = 5_000;
 /** Finished turn records older than this are deleted from the store at startup. */
 export const RECORD_RETAIN_MS = 30 * 24 * 60 * 60_000;
 export const SHUTDOWN_WAIT_MS = 5_000;
+/**
+ * A turn's deadline (D-049). Normal turns take seconds to a couple of minutes; past this the turn
+ * ends with `turn_timeout` and its signal aborts, whether or not the run ever settles, so a hung
+ * tool or model call can never hold a conversation's one running turn forever.
+ */
+export const MAX_TURN_MS = 10 * 60_000;
+
+export const TIMED_OUT = {
+  code: 'turn_timeout',
+  message:
+    'This reply took too long and was stopped. Nothing was re-run; any decision it filed is under Decisions.',
+} as const;
 
 export const INTERRUPTED = {
   code: 'interrupted',
@@ -76,6 +88,8 @@ export interface ChatTurnsOptions {
   onUnwatched: (turn: LiveTurn) => void;
   graceMs?: number;
   retainMs?: number;
+  /** Defaults to {@link MAX_TURN_MS}. */
+  maxTurnMs?: number;
   maxFinishedPerUser?: number;
 }
 
@@ -155,22 +169,40 @@ export class ChatTurns {
       settled: Promise.resolve(),
     };
     this.turns.set(id, turn);
+    this.o.log(`chat: turn ${id} started (conversation ${p.conversationId})`);
     this.emit(turn, { type: 'turn', turnId: id, conversationId: p.conversationId });
     turn.settled = this.drive(turn, p.run);
     return turn;
   }
 
   private async drive(turn: Internal, run: TurnRun): Promise<void> {
-    let status: 'ok' | 'failed';
+    const maxMs = this.o.maxTurnMs ?? MAX_TURN_MS;
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<'timeout'>((resolve) => {
+      timer = setTimeout(() => resolve('timeout'), maxMs);
+      timer.unref();
+    });
+    const running = run((e) => this.emit(turn, e), turn.abort.signal);
+    // A run that outlives its deadline may still reject later; nobody is waiting for it then.
+    running.catch(() => undefined);
+    let status: 'ok' | 'failed' | 'timeout';
     try {
-      status = await run((e) => this.emit(turn, e), turn.abort.signal);
+      status = await Promise.race([running, deadline]);
     } catch (err) {
       status = 'failed';
       const message = err instanceof Error ? err.message : String(err);
       this.emit(turn, { type: 'error', code: 'turn_exception', message });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (status === 'timeout') {
+      this.o.log(`chat: turn ${turn.id} timed out after ${Math.round(maxMs / 1000)}s`);
+      this.emit(turn, { type: 'error', ...TIMED_OUT });
     }
     if (turn.events.at(-1)?.event.type !== 'done') this.emit(turn, { type: 'done' });
     this.finish(turn, status === 'ok' ? 'done' : 'failed');
+    // After finish, so whatever the run emits as it unwinds is dropped (P7: nothing re-runs).
+    if (status === 'timeout') turn.abort.abort(new Error('turn timed out'));
   }
 
   private emit(turn: Internal, event: ChatEvent): void {
@@ -182,8 +214,11 @@ export class ChatTurns {
   }
 
   private finish(turn: Internal, status: 'done' | 'failed'): void {
+    if (turn.status !== 'running') return;
     turn.status = status;
     turn.finishedAt = this.o.now().toISOString();
+    const ms = Date.parse(turn.finishedAt) - Date.parse(turn.startedAt);
+    this.o.log(`chat: turn ${turn.id} ${status} in ${ms}ms (${turn.events.length} events)`);
     const errorCode = turn.events.find((e) => e.event.type === 'error')?.event;
     try {
       this.o.store.chatTurns.finish(
